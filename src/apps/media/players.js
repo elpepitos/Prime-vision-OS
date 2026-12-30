@@ -1,3 +1,4 @@
+import { insideApp } from '../../native/shell.js';
 import { h } from '../../ui/dom.js';
 
 /**
@@ -17,6 +18,10 @@ import { h } from '../../ui/dom.js';
  */
 const PLAYER = { youtube: 'https://www.youtube-nocookie.com', tiktok: 'https://www.tiktok.com' };
 const TRY_MS = 2200;
+/** Cada cuánto se repite la orden a un reproductor que sigue parado: recién abierto, a veces no la oye. */
+const AGAIN_MS = 700;
+/** En la app de iPhone nadie exige un toque: si tarda es la red, y se espera. */
+const PATIENT_MS = 12_000;
 /** Lo que tarda el navegador en parar un vídeo al que no deja sonar. */
 const UNMUTE_MS = 900;
 
@@ -97,7 +102,7 @@ export const trackOf = ({ item, title, author, time, duration, measuredAt }) => 
 export function createPlayer(site, { onChange = () => {}, scope = window, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const dialect = DIALECTS[site];
   const origin = PLAYER[site];
-  const frame = h('iframe', {
+  let frame = h('iframe', {
     class: 'media-frame',
     title: site === 'youtube' ? 'Reproductor de YouTube' : 'Reproductor de TikTok',
     allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture',
@@ -112,6 +117,7 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
   let greeting = null;
   let watchers = new Set();
   let trials = { sound: 0, silent: 0, refused: 0 };
+  const patience = insideApp(scope) ? PATIENT_MS : TRY_MS;
 
   function set(patch) {
     if (patch.refused) {
@@ -167,6 +173,19 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
   }
   frame.addEventListener('load', greet);
 
+  /**
+   * Otra página pide otro marco. Reaprovechando el mismo, la página vieja seguía contestando un
+   * momento, se tomaba por la nueva, y la orden de sonar se la llevaba ella.
+   */
+  function replaceFrame() {
+    const next = frame.cloneNode(false);
+    next.removeAttribute('src');
+    next.addEventListener('load', greet);
+    frame.removeEventListener('load', greet);
+    frame.replaceWith(next);
+    frame = next;
+  }
+
   /** @returns true si se cumple antes de que acabe el plazo */
   function until(check, ms) {
     if (check()) return Promise.resolve(true);
@@ -204,7 +223,9 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
       return wantsSound ? ((await unmute()) ? 'playing' : 'silent') : 'silent';
     }
     post(dialect.orders.play);
-    await until(() => state.status === 'playing' || refused || state.error, TRY_MS);
+    const asking = setInterval(() => { if (state.status === 'idle' && !refused) post(dialect.orders.play); }, AGAIN_MS);
+    await until(() => state.status === 'playing' || refused || state.error || state.item !== item, patience);
+    clearInterval(asking);
     if (state.item !== item) return 'failed';
     if (state.status === 'playing') {
       trials.sound += state.muted ? 0 : 1;
@@ -254,7 +275,10 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
   }
 
   return {
-    element: frame,
+    /** Cambia al abrir otra página: hay que pedirlo cada vez. */
+    get element() {
+      return frame;
+    },
     get state() {
       return state;
     },
@@ -268,7 +292,11 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
       state = { ...fresh(), item, muted, ready: Boolean(swap), title: item.title ?? '' };
       onChange(state);
       if (swap) for (const [name, args] of swap) post(name, args);
-      else frame.src = dialect.source(item, scope.location.origin);
+      else {
+        stopGreeting();
+        if (frame.hasAttribute('src')) replaceFrame();
+        frame.src = dialect.source(item, scope.location.origin);
+      }
     },
     play,
     pause() {

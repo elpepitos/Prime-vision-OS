@@ -21,16 +21,21 @@ const SMALLEST = 0.5;
 
 export const slot = (side, left, top, right, bottom) => ({ side, left, top, right, bottom, width: right - left, height: bottom - top });
 
+/** Hasta dónde se puede escribir por cada lado: la muesca del teléfono también tapa. */
+const edges = ({ width, safeLeft = 0, safeRight = 0 }) => [Math.max(EDGE, safeLeft + 6), width - Math.max(EDGE, safeRight + 6)];
+
 /**
  * Huecos que deja lo que hay delante. A los lados si caben; si no, debajo o encima.
  * @param box { left, top, right, bottom } de lo que tapa, o null
  * @returns lista de rectángulos libres; vacía si no tapa nada o no deja sitio
  */
-export function gaps({ width, height }, box) {
+export function gaps(stage, box) {
   if (!box) return [];
-  const sides = [slot('left', EDGE, 40, box.left - 10, height - 40), slot('right', box.right + 10, 40, width - EDGE, height - 40)].filter((one) => one.width >= MIN_WIDE);
+  const { height } = stage;
+  const [from, to] = edges(stage);
+  const sides = [slot('left', from, 40, box.left - 10, height - 40), slot('right', box.right + 10, 40, to, height - 40)].filter((one) => one.width >= MIN_WIDE);
   if (sides.length) return sides;
-  const [below, above] = [slot('middle', EDGE, box.bottom + 6, width - EDGE, height - 38), slot('middle', EDGE, 44, width - EDGE, box.top - 6)];
+  const [below, above] = [slot('middle', from, box.bottom + 6, to, height - 38), slot('middle', from, 44, to, box.top - 6)];
   return [below, above].filter((one) => one.height >= MIN_TALL).slice(0, 1);
 }
 
@@ -65,8 +70,10 @@ export function createLyricStage({ space, getStage, getSlots = () => null, getOb
 
   /** Dónde va la siguiente y cuánto sitio tiene, en píxeles de la pantalla de ahora. */
   function nextSpot() {
-    const { width, height } = getStage();
-    const free = getSlots() ?? gaps({ width, height }, getObstacle());
+    const stage = getStage();
+    const { width, height } = stage;
+    const [from, to] = edges(stage);
+    const free = getSlots() ?? gaps(stage, getObstacle());
     const n = turn;
     turn += 1;
     if (!free.length) {
@@ -76,7 +83,7 @@ export function createLyricStage({ space, getStage, getSlots = () => null, getOb
         side: x < 0 ? 'left' : x > 0 ? 'right' : 'middle',
         wide,
         tall: height * 0.62,
-        at: (w, tall) => [width / 2 + x * Math.min((width - w) / 2 - EDGE, width * 0.31), height / 2 - y * Math.max(0, (height - tall) / 2 - 40)],
+        at: (w, tall) => [Math.max(from + w / 2, Math.min(to - w / 2, width / 2 + x * width * 0.31)), height / 2 - y * Math.max(0, (height - tall) / 2 - 40)],
       };
     }
     const slot = free[n % free.length];

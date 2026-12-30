@@ -1,3 +1,8 @@
+const handlerOf = (scope) => scope.webkit?.messageHandlers?.prime ?? null;
+
+/** ¿Esta página está abierta dentro de la app de iPhone? */
+export const insideApp = (scope = globalThis) => handlerOf(scope) !== null;
+
 /**
  * La app de iPhone. Cuando esta misma web se abre dentro de ella, la cámara, las manos, la
  * voz y la linterna las lleva el teléfono, con los chips que Apple reserva para eso, y aquí
@@ -7,7 +12,7 @@
  * De ida, `ask(orden, datos)`: promesa con la respuesta. De vuelta, `on(aviso, fn)`.
  */
 export function connectNative(scope = globalThis) {
-  const handler = scope.webkit?.messageHandlers?.prime;
+  const handler = handlerOf(scope);
   if (!handler) return null;
   const listeners = new Map();
   let info = Object.freeze({ ...(scope.__primeInfo ?? {}) });

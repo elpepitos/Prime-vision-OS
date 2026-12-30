@@ -197,6 +197,11 @@ function boot() {
   let zoomFrom = null;
 
   const getStage = () => ({ width: stage.clientWidth, height: stage.clientHeight });
+  /** Lo que se come la muesca del iPhone a cada lado. */
+  const safeSides = () => {
+    const style = getComputedStyle(root);
+    return { safeLeft: Number.parseFloat(style.getPropertyValue('--safe-l')) || 0, safeRight: Number.parseFloat(style.getPropertyValue('--safe-r')) || 0 };
+  };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(orientation: portrait)');
   const isStill = () => settings.get('reduceMotion') || reducedMotion.matches;
@@ -1271,7 +1276,7 @@ function boot() {
   const desk = {};
   const cantani = createCantani({
     space,
-    getStage,
+    getStage: () => ({ ...getStage(), ...safeSides() }),
     getWindows: () => activeMode?.surfaces?.() ?? [],
     getSlots: () => activeMode?.lyricSlots?.() ?? null,
     isStill,
