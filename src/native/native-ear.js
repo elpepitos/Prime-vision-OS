@@ -6,7 +6,7 @@ const PAUSE_MS = 700;
  * El oído de JARVIS cuando lo pone el iPhone: el reconocedor de Apple, siempre abierto. Mismo
  * contrato que `createLocalEar`, sin nada que bajar y casi sin gasto.
  */
-export function createNativeEar({ native, onMic = () => {}, onSound = () => {}, onHeard = () => {}, onLost = () => {}, log = null, now = () => performance.now() } = {}) {
+export function createNativeEar({ native, onMic = () => {}, onSound = () => {}, onHeard = () => {}, onLost = () => {}, onInterrupt = () => {}, log = null, now = () => performance.now() } = {}) {
   let open = false;
   let wanted = false;
   let handlers = null;
@@ -15,7 +15,7 @@ export function createNativeEar({ native, onMic = () => {}, onSound = () => {}, 
   let level = { db: -100, at: -Infinity };
   let frames = 0;
   let heard = null;
-  let last = { ms: null, seconds: null, heap: null, count: 0, noise: 0, spared: 0, reopened: 0, error: null, inPhone: null, locale: null };
+  let last = { ms: null, seconds: null, heap: null, count: 0, noise: 0, spared: 0, reopened: 0, interrupted: 0, error: null, inPhone: null, locale: null };
   const ready = [];
 
   function deliver(options) {
@@ -32,6 +32,9 @@ export function createNativeEar({ native, onMic = () => {}, onSound = () => {}, 
     } else if (event.type === 'sound') {
       onSound();
       handlers?.onSound?.();
+    } else if (event.type === 'interrupt') {
+      last = { ...last, interrupted: last.interrupted + 1 };
+      if (wanted) onInterrupt();
     } else if (event.type === 'partial') {
       handlers?.onPartial?.(event.text);
     } else if (event.type === 'phrase') {
@@ -99,7 +102,7 @@ export function createNativeEar({ native, onMic = () => {}, onSound = () => {}, 
     },
     close,
     dispose: close,
-    /** Mientras suena su voz no se escucha: si no, se obedecería a sí mismo. */
+    /** Mientras suena su voz el teléfono solo atiende a su nombre: si no, se obedecería a sí mismo. */
     hush(on) {
       const before = hushed > 0;
       hushed = Math.max(0, hushed + (on ? 1 : -1));

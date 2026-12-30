@@ -136,7 +136,8 @@ function boot() {
   const head = new HeadTracker();
   const heat = new HeatGovernor();
   const light = new LightProbe(video);
-  const wakeLock = new WakeLock({ log });
+  // La app de iPhone ya deja la pantalla encendida por su cuenta.
+  const wakeLock = new WakeLock({ log, ...(native ? { api: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } } : {}) });
   const governor = new QualityGovernor();
   const renderMeter = new RateMeter();
   let videoFrames = 0;
@@ -979,6 +980,8 @@ function boot() {
     },
     onMic: (mic) => patchVoice({ mic }),
     onSound: () => sphere.pulse(),
+    // Han dicho su nombre mientras hablaba: se calla y atiende.
+    onInterrupt: () => startupVoice.cancel(),
     onStall: () => {
       log.warn('oído', 'No llega sonido');
       toast('Toca la pantalla una vez con el dedo para que pueda oírte', { duration: 9000 });
