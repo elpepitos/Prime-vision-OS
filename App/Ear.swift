@@ -20,6 +20,8 @@ final class Ear: NSObject {
     private var hushed = false
     /// Esta frase empezó mientras hablaba él: lo que hay antes del nombre es su propia voz.
     private var overlapped = false
+    /// Empezó justo cuando él acababa: puede llevar delante el final de su voz.
+    private var trailing = false
     private var pause = 0.7
     private var timer: Timer?
     private var playback: DispatchSourceTimer?
@@ -131,8 +133,16 @@ final class Ear: NSObject {
         lock.withLock { hushed = on }
         note(on ? "tapado" : "destapado")
         guard wanted else { return }
+        if on {
+            begin()
+            return
+        }
         // Si le han cortado, la orden ya va a medias: no se empieza de nuevo.
-        if on || !overlapped || text.isEmpty { begin() }
+        if overlapped, !text.isEmpty { return }
+        // Y si ya hay alguien hablando, no se pierde el principio.
+        let speaking = now - lock.withLock { loudAt } < 0.15
+        begin(resume: speaking)
+        trailing = speaking
     }
 
     private static let name = try! NSRegularExpression(pattern: "\\b\\p{L}{0,2}[aá]r[vb]i[sz]?\\b", options: .caseInsensitive)
@@ -233,6 +243,7 @@ final class Ear: NSObject {
         guard wanted, let recognizer else { return }
         drop()
         overlapped = hushed
+        trailing = false
         turn += 1
         let mine = turn
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -279,6 +290,8 @@ final class Ear: NSObject {
                     onEvent?(["type": "interrupt"])
                 }
                 heard = named
+            } else if trailing, let named = Self.fromName(heard) {
+                heard = named
             }
             if !heard.isEmpty, heard != text {
                 if text.isEmpty {
@@ -286,7 +299,7 @@ final class Ear: NSObject {
                     onEvent?(["type": "sound"])
                 }
                 text = heard
-                options = result.transcriptions.prefix(4).map(\.formattedString).compactMap { overlapped ? Self.fromName($0) : $0 }
+                options = result.transcriptions.prefix(4).map(\.formattedString).compactMap { overlapped ? Self.fromName($0) : trailing ? Self.fromName($0) ?? $0 : $0 }
                 changedAt = now
                 onEvent?(["type": "partial", "text": heard])
             }
