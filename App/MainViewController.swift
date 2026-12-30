@@ -40,6 +40,10 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             rehearsal = Rehearsal(folder: URL(fileURLWithPath: folder), under: webView, camera: camera, ear: ear)
         }
         load()
+        // Al girar de un lado al otro el tamaño no cambia, así que nadie más avisa.
+        NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self?.followScreen() }
+        }
         stateTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.report() }
     }
 
@@ -50,6 +54,11 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         camera.preview.frame = view.bounds
         CATransaction.commit()
         webView.frame = view.bounds
+        followScreen()
+    }
+
+    private func followScreen() {
+        if let screen = view.window?.windowScene?.interfaceOrientation { camera.turn(to: screen) }
     }
 
     private func makeWebView() {
@@ -187,6 +196,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         let now = CACurrentMediaTime()
         let seconds = now - measuredAt
         measuredAt = now
+        followScreen()
         let fps = camera.measuredFps()
         let read = hands.measured(over: seconds)
         if fps > 0.5 { bridge.send("tick", ["fps": fps]) }
@@ -196,6 +206,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "minutes": short(Date().timeIntervalSince(startedAt) / 60),
             "camera": short(fps), "hands": short(read.hz), "handMs": short(read.ms), "handError": hands.failure ?? "",
+            "screen": view.window?.windowScene?.interfaceOrientation.rawValue ?? 0,
             "memory": PhoneState.memory.rounded(), "ear": ear.status, "crashes": crashes,
         ])
     }

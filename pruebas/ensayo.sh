@@ -16,7 +16,7 @@ sqlite3 "$TCC" "INSERT OR REPLACE INTO access (service, client, client_type, aut
 sqlite3 "$TCC" "SELECT service, client, auth_value FROM access;" >> $OUT/simulador.txt
 xcrun simctl spawn $ID launchctl stop com.apple.tccd
 bash pruebas/voces.sh
-for guion in ${GUIONES:-jarvis musica}; do
+for guion in ${GUIONES:-musica}; do
   xcrun simctl terminate $ID com.elpepitos.primevision 2>/dev/null
   rm -f /tmp/$guion.json
   SIMCTL_CHILD_PRIME_VOZ=$PWD/pruebas/ordenes.wav SIMCTL_CHILD_PRIME_URL=http://localhost:8099/ SIMCTL_CHILD_PRIME_ENSAYO=$PWD/pruebas/$(cat pruebas/guiones/$guion.manos) SIMCTL_CHILD_PRIME_GUION=$PWD/pruebas/guiones/$guion.js SIMCTL_CHILD_PRIME_SALIDA=/tmp/$guion.json \

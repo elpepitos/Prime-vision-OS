@@ -17,8 +17,6 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var device: AVCaptureDevice?
     private var input: AVCaptureDeviceInput?
-    private var rotation: AVCaptureDevice.RotationCoordinator?
-    private var watcher: NSKeyValueObservation?
     private var angle: CGFloat = 0
     /// Aumento de la cámara doble en el que empieza la lente principal.
     private var wideAt: CGFloat = 2
@@ -113,20 +111,25 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         device = found
         self.input = input
         wideAt = CGFloat(found.virtualDeviceSwitchOverVideoZoomFactors.first?.doubleValue ?? 1)
-        DispatchQueue.main.async { self.followRotation(of: found) }
+        DispatchQueue.main.async { self.turnPreview() }
     }
 
-    private func followRotation(of device: AVCaptureDevice) {
-        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
-        rotation = coordinator
-        watcher = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] coordinator, _ in
-            let angle = coordinator.videoRotationAngleForHorizonLevelPreview
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.angle = angle
-                if let connection = self.preview.connection, connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
-            }
+    /// La imagen gira con la pantalla y no con la gravedad: mirando al suelo o al techo la
+    /// gravedad engaña, y en un visor la imagen daría la vuelta sola.
+    func turn(to screen: UIInterfaceOrientation) {
+        let next: CGFloat = switch screen {
+        case .landscapeLeft: 180
+        case .portrait: 90
+        case .portraitUpsideDown: 270
+        default: 0
         }
+        guard next != angle else { return }
+        angle = next
+        turnPreview()
+    }
+
+    private func turnPreview() {
+        if let connection = preview.connection, connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
     }
 
     private func apply(_ change: (AVCaptureDevice) -> Void) {

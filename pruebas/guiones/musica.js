@@ -9,7 +9,12 @@ const events = [];
 addEventListener('message', (e) => { if (/youtube/.test(e.origin)) { try { const d = JSON.parse(e.data); if (d.event !== 'infoDelivery' || d.info?.playerState !== undefined || d.info?.currentTime > 0) events.push([Math.round(performance.now()), d.event, d.info?.playerState ?? null, d.info?.currentTime ?? null, d.event === 'onError' ? d.info : null]); } catch {} } });
 out.ajustes = { songs: pvos.settings.get('songsAllowed'), youtube: pvos.settings.get('youtubeAllowed') };
 out.orden = await pvos.tools.execute('cantani.play', { song: 'Bohemian Rhapsody Queen' }, { source: 'voice' }).catch((e) => String(e));
-await wait(25000);
+await wait(1000);
+out.pantalla = { angulo: screen.orientation?.angle, tipo: screen.orientation?.type, vieja: window.orientation, nativa: pvos.status().native?.screen, muesca: getComputedStyle(document.documentElement).getPropertyValue('--safe-l') };
+const track = () => { const s = pvos.status().media; return s && { status: s.status, muted: s.muted, error: s.error, posicion: pvos.cantani.state.position }; };
+out.pasa = []; for (let i = 0; i < 12; i += 1) { out.pasa.push(track()); await wait(2500); }
+await pvos.tools.execute('media.control', { action: 'pause' }).catch(() => {}); await wait(1500); out.pausa = track();
+await pvos.tools.execute('media.control', { action: 'play' }).catch(() => {}); await wait(3000); out.sigue = track();
 out.letra = [...document.querySelectorAll('.lyric, .lyrics *')].length; out.cantani = pvos.cantani?.state ?? null;
 out.frames = [...document.querySelectorAll('iframe')].map((f) => ({ src: f.src.slice(0, 120), allow: f.allow }));
 out.events = events.slice(0, 60);
