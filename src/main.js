@@ -6,14 +6,14 @@ import { createBenchmark } from './core/benchmark.js';
 import { detectCapabilities, isAppleMobile } from './core/capabilities.js';
 import { RateMeter, VideoFrameMeter } from './core/fps-meter.js';
 import { FrameLoop } from './core/frame-loop.js';
-import { layoutRect } from './core/geometry.js';
+import { layoutRect, visibleSource } from './core/geometry.js';
 import { createLogger } from './core/logger.js';
 import { Settings, SETTINGS_KEY } from './core/settings.js';
 import { createStore } from './core/store.js';
 import { WakeLock } from './core/wake-lock.js';
 import { LightProbe } from './camera/light-probe.js';
 import { viewFactor, viewLabel } from './camera/view.js';
-import { EffectsGovernor } from './core/effects-governor.js';
+import { HeatGovernor } from './core/heat-governor.js';
 import { HeadTracker } from './sensors/head-tracker.js';
 import { createBattery } from './sensors/battery.js';
 import { OrientationSensor, cardinalName } from './sensors/orientation.js';
@@ -21,7 +21,8 @@ import { focalLength } from './spatial/projection.js';
 import { Space } from './spatial/space.js';
 import { AnalysisService } from './vision/analysis-service.js';
 import { HandController } from './vision/hands/hand-controller.js';
-import { HandLoadGovernor } from './vision/hands/load-governor.js';
+import { createFrameReader } from './vision/hands/hand-follow.js';
+import { HandPace } from './vision/hands/hand-pace.js';
 import { HandTracker } from './vision/hands/hand-tracker.js';
 import { InferenceScheduler } from './vision/inference-scheduler.js';
 import { ModuleRack } from './assistant/contracts.js';
@@ -32,7 +33,7 @@ import { registerSystemTools } from './assistant/system-tools.js';
 import { ToolRegistry } from './assistant/tool-registry.js';
 import { createClipVoice, silence } from './assistant/voice/clip-voice.js';
 import { createCommandProvider, createWit } from './assistant/voice/command-provider.js';
-import { addressed, bestCommand } from './assistant/voice/intents.js';
+import { addressed, bestCommand, plainOrder } from './assistant/voice/intents.js';
 import { L, spokenTime } from './assistant/voice/lines.js';
 import { earIsStored } from './assistant/voice/ear/ear-files.js';
 import { createObjectEye } from './vision/objects/object-eye.js';
@@ -65,10 +66,12 @@ import { createHandCutout } from './ui/hand-cutout.js';
 import { createHandOverlay } from './ui/hand-overlay.js';
 import { watchHandGuide } from './ui/hand-guide.js';
 import { createModeSelector } from './ui/mode-selector.js';
+import { createEarCheck } from './ui/ear-check.js';
 import { createSettingsPanel } from './ui/settings-panel.js';
 import {
   createCameraNotice,
   createCameraSwitch,
+  createExitButton,
   createCompass,
   createDock,
   createIsland,
@@ -114,7 +117,7 @@ function boot() {
   const camera = new CameraService({ video, mediaDevices: navigator.mediaDevices, log });
   const sensors = new OrientationSensor({ log });
   const head = new HeadTracker();
-  const effects = new EffectsGovernor();
+  const heat = new HeatGovernor();
   const light = new LightProbe(video);
   const wakeLock = new WakeLock({ log });
   const governor = new QualityGovernor();
@@ -124,8 +127,15 @@ function boot() {
     onFrame: () => {
       videoFrames += 1;
       camera.notifyFrame();
+      followHands();
     },
   });
+  /** Lleva los puntos con la imagen entre una lectura del modelo y la siguiente. */
+  const reader = createFrameReader({ video });
+  function followHands() {
+    if (!store.get().hands.present || start.active || document.hidden) return;
+    if (reader.read(videoFrames)) pace.moving(performance.now(), reader.follower.motion);
+  }
   const scheduler = new InferenceScheduler({ log });
   const rack = new ModuleRack();
   const tools = new ToolRegistry({ log });
@@ -285,7 +295,7 @@ function boot() {
   // -------------------------------------------------------------------- manos
   const patchHands = (patch) => store.set({ hands: { ...store.get().hands, ...patch } });
   const gestures = createGestureDiagnostics();
-  const overlay = createHandOverlay({ getStage });
+  const overlay = createHandOverlay({ getStage, follower: reader.follower, toFrame: (p) => mapToFrame(p, false), toScreen: (p) => mapToFrame(p, true) });
   /** Superficies que tapan la cámara: por delante de ellas pasa la mano. */
   const cutout = createHandCutout({
     getStage,
@@ -299,12 +309,13 @@ function boot() {
       });
     },
   });
-  const handLoad = new HandLoadGovernor();
+  const pace = new HandPace();
   const pointer = new VirtualPointer({
     cursor: $('cursor'),
     onEvent: (name, text) => {
       if (name === 'touch') toast(text, { duration: 5200 });
-      const label = { click: 'Pulsación', dwell: 'Permanencia', drag: 'Arrastre', cancel: 'Cancelado', touch: 'Exige el dedo' }[name];
+      if (name === 'air') run('mode.exit', {}, 'gesture');
+      const label = { click: 'Pulsación', dwell: 'Permanencia', drag: 'Arrastre', cancel: 'Cancelado', touch: 'Exige el dedo', air: 'Mantenida en el aire' }[name];
       gestures.log(text ? `${label}: ${text}` : label);
     },
   });
@@ -369,8 +380,17 @@ function boot() {
     onProgress: (progress) => patchHands({ progress }),
   });
 
+  /** Entre la pantalla, que recorta la imagen, y la imagen entera de la cámara. */
+  function mapToFrame({ x, y }, back) {
+    const { width, height, zoom } = getView();
+    const [w, h] = [video.videoWidth || 16, video.videoHeight || 9];
+    const seen = visibleSource(w, h, width, height, zoom);
+    return back ? { x: ((x * w - seen.sx) / seen.sw) * width, y: ((y * h - seen.sy) / seen.sh) * height } : { x: ((x / width) * seen.sw + seen.sx) / w, y: ((y / height) * seen.sh + seen.sy) / h };
+  }
+
   /** Mientras se calibra, la mano no maneja nada: solo se mide. */
-  function onHands({ hands, delay, image }, t) {
+  function onHands({ hands, delay, image, spent }, t) {
+    heat.spent(`${pace.hands}/${hands.length}`, spent);
     // Mientras se enciende no hay nada que señalar ni nada que tapar.
     if (start.active) {
       controller.release();
@@ -380,8 +400,11 @@ function boot() {
     }
     if (!calibration.active) {
       controller.update(hands, t, delay);
-      overlay.update(controller.frame, t - delay);
-      if (settings.get('handInFront') && effects.handInFront) cutout.draw(controller.frame.hands, image);
+      const { hands: seen, closeAt } = controller.frame;
+      pace.read({ t, hands: hands.length, busy: pointer.busy || seen.some((hand) => hand.pinching), near: seen.some((hand) => !hand.lost && hand.ratio < closeAt + 0.22) });
+      paceHands(t);
+      overlay.update(controller.frame, t - delay, framesSeen);
+      if (settings.get('handInFront') && heat.handInFront) cutout.draw(controller.frame.hands, image);
       else cutout.clear();
       return;
     }
@@ -390,15 +413,24 @@ function boot() {
     const hand = hands.find((item) => item.side === wanted) ?? hands[0] ?? null;
     const points = hand?.points.map((p) => ({ x: p.x * width, y: p.y * height, z: p.z }));
     if (store.get().hands.present !== Boolean(hand)) patchHands({ present: Boolean(hand) });
+    pace.read({ t, hands: hands.length, busy: true });
+    paceHands(t);
     calibration.update(hand && { points, world: hand.world }, t);
-    overlay.update({ hands: hand ? [{ id: 0, points, lost: false, pinching: false }] : [] }, t - delay);
+    overlay.update({ hands: hand ? [{ id: 0, points, lost: false, pinching: false }] : [] }, t - delay, framesSeen);
+  }
+
+  /** Cada lectura decide cuándo hace falta la siguiente. */
+  function paceHands(t) {
+    pace.setFull(calibration.active || game.active);
+    scheduler.setHz('hands', pace.rate(t));
+    tracker.setHands(pace.hands);
   }
 
   let framesSeen = -1;
   let lastHandRun = 0;
   scheduler.register({
     id: 'hands',
-    hz: handLoad.level.hz,
+    hz: 15,
     priority: 0.3,
     // Un fotograma, una lectura. Si el navegador deja de avisar, no se para.
     ready: () =>
@@ -463,17 +495,15 @@ function boot() {
       scroll: get('gestureScroll'),
       label: get('cursorLabel'),
     });
-    handLoad.setWanted(get('handCount') === 'two' ? 2 : 1);
+    pace.setWanted(get('handCount') === 'two' ? 2 : 1);
     gestures.show(get('gestureDebug') && store.get().started);
     applyHandLoad();
   }
 
   function applyHandLoad() {
-    // En la página cada lectura detiene el dibujo: se hacen menos.
-    handLoad.setFloor(tracker.backend === 'página' ? 3 : settings.get('powerSave') ? 2 : 0);
-    scheduler.setHz('hands', handLoad.level.hz);
-    tracker.setWidth(handLoad.level.width);
-    tracker.setHands(handLoad.hands);
+    pace.setSlowEngine(tracker.backend === 'página');
+    pace.setScale(heat.now.hands);
+    paceHands(performance.now());
   }
 
   function calibrate() {
@@ -568,10 +598,13 @@ function boot() {
   function syncPower() {
     const save = settings.get('powerSave');
     root.classList.toggle('is-saving', save);
-    loop.setCap(save ? 30 : 60);
-    loop.setFps('sphere', isStill() ? 2 : save ? 12 : 30);
+    heat.setFloor(save ? 2 : 0);
+    const { interface: fps, visor, sphere: globe, analysis: looks } = heat.now;
+    loop.setCap(fps);
+    loop.setFps('sphere', isStill() ? 2 : globe);
+    loop.setFps('stark', visor);
     syncEffects();
-    scheduler.setHz('frame', save ? 4 : 8);
+    scheduler.setHz('frame', looks);
     applyHandLoad();
     camera.applyProfile(wantedProfile());
     layout();
@@ -581,8 +614,8 @@ function boot() {
   /** 60 imágenes por segundo y desenfoque, mientras el teléfono y la luz den para ello. */
   function syncEffects() {
     const save = settings.get('powerSave');
-    camera.setFps(settings.get('smoothVideo') && !save && !dark && effects.smoothVideo ? 60 : 30);
-    root.classList.toggle('no-blur', save || !settings.get('glassBlur') || !effects.blur);
+    camera.setFps(settings.get('smoothVideo') && !save && !dark && heat.smoothVideo ? 60 : 30);
+    root.classList.toggle('no-blur', save || !settings.get('glassBlur') || !heat.blur);
   }
 
   function syncWakeLock() {
@@ -730,6 +763,25 @@ function boot() {
     return { open: store.get().launcher };
   }
 
+  /** Modos de los que se sale manteniendo la pinza en el aire. */
+  const LEAVABLE = ['stark', 'reality', 'immersive'];
+  /** Salir de donde se esté, siempre a Inicio: quedarse en la cámara a secas parecía no haber salido. */
+  async function exitMode() {
+    if (game.active) {
+      stopGame();
+      return { left: 'game' };
+    }
+    const from = store.get().mode;
+    if (from === 'spatial') {
+      if (!windows?.activeId) throw new Error('Ya está en Inicio');
+      windows.close(windows.activeId);
+      return { left: null };
+    }
+    settings.set('exitLearned', true);
+    await goHome();
+    return { left: from };
+  }
+
   function gather() {
     const count = windows?.gather() ?? 0;
     if (!count) throw new Error('No hay ninguna ventana a la vista');
@@ -787,7 +839,8 @@ function boot() {
       zoom: { value: zoom.value, view: viewFactor(info, zoom.value), ...zoom.model },
       heading: sensors.pose?.heading == null ? null : { degrees: Math.round(sensors.pose.heading) % 360, name: cardinalName(sensors.pose.heading) },
       space: { anchored: space.anchored, focal: Math.round(space.focal), aim: gaze.active ? 'mirada' : 'dedo' },
-      effects: { level: effects.level, blur: !root.classList.contains('no-blur'), dark },
+      heat: { level: heat.level, name: heat.now.name, slowdown: round(heat.slowdown), history: heat.history },
+      effects: { level: heat.level, blur: !root.classList.contains('no-blur'), dark },
       fps: { video: round(fpsVideo), render: round(fpsRender), videoMethod: frameMeter.source },
       analysis: { hz: round(analysisHz), ms: round(scheduler.stats('frame').cost), backend: analysis.backend },
       hands: {
@@ -795,9 +848,9 @@ function boot() {
         present: store.get().hands.present,
         hz: round(scheduler.stats('hands').hz),
         ms: round(scheduler.stats('hands').cost),
-        wantedHz: handLoad.level.hz,
-        width: handLoad.level.width,
-        count: handLoad.hands,
+        wantedHz: pace.rate(performance.now()),
+        count: pace.hands,
+        follow: reader.stats,
         backend: tracker.backend,
         gestures: { ...controller.counts, ...pointer.counts },
       },
@@ -880,6 +933,8 @@ function boot() {
   const patchEar = (patch) => store.set({ ear: { ...store.get().ear, ...patch } });
   const ear = createLocalEar({
     log,
+    needsName: () => !voice.expecting && !store.get().dictating,
+    isCalled: (text) => addressed(text).called || splitWake(text).called || (settings.get('earFree') && plainOrder(text)),
     onProgress: (value) => {
       // De uno en uno por ciento: cada aviso vuelve a pintar la isla.
       const progress = Math.floor(value * 100) / 100;
@@ -918,10 +973,11 @@ function boot() {
       if (store.get().dictating) return dictation(texts[0], onMine);
       let heard = texts;
       if (onlyIfCalled) {
-        const mine = texts.map(addressed).find((item) => item.called);
+        const mine = texts.map(addressed).find((item) => item.called)
+          ?? (settings.get('earFree') && plainOrder(texts[0]) ? { text: texts[0], free: true } : null);
         if (!mine) return null;
         onMine?.(mine.text);
-        if (!splitWake(mine.text).rest) return { text: pick(L.called), expecting: true };
+        if (!mine.free && !splitWake(mine.text).rest) return { text: pick(L.called), expecting: true };
         heard = [mine.text];
       } else onMine?.(texts[0]);
       const command = bestCommand(heard);
@@ -1044,23 +1100,45 @@ function boot() {
     toast(text, { duration: 9000 });
   });
 
-  /** Si la página se cayó con el oído cargando, el teléfono no puede con él: no se insiste. */
+  /**
+   * Si la página se cae con el oído recién puesto, dos veces seguidas, el teléfono no puede con
+   * él y no se insiste solo. Una no basta: también pasa al cerrar la app deprisa, y dejaba a
+   * JARVIS mudo para siempre.
+   */
   const EAR_OK_MS = 25_000;
-  const earCrashed = () => {
+  const EAR_STRIKES = 2;
+  const earFalls = () => {
     try {
-      return storage?.getItem(EAR_TRIAL) === 'probando';
+      return Number(storage?.getItem(EAR_TRIAL)) || 0;
     } catch {
-      return false;
+      return 0;
     }
   };
+  const earCrashed = () => earFalls() >= EAR_STRIKES;
+  let earTimer = null;
   const markEar = (trying) => {
+    clearTimeout(earTimer);
     try {
-      if (trying) storage?.setItem(EAR_TRIAL, 'probando');
+      if (trying) storage?.setItem(EAR_TRIAL, String(earFalls() + 1));
       else storage?.removeItem(EAR_TRIAL);
     } catch {
       // Sin dónde anotarlo, se prueba cada vez.
     }
   };
+
+  /**
+   * Los modelos entran de uno en uno. La mano, el oído y los objetos cargando a la vez es el
+   * peor momento de memoria de toda la sesión, y ahí es donde iOS cierra la app.
+   */
+  const HANDS_WAIT_MS = 12_000;
+  function handsSettled() {
+    const settled = () => !settings.get('hands') || ['ready', 'failed'].includes(store.get().hands.status);
+    return new Promise((resolve) => {
+      const began = performance.now();
+      const look = () => (settled() || performance.now() - began > HANDS_WAIT_MS ? resolve() : setTimeout(look, 250));
+      look();
+    });
+  }
 
   /** Abre el micrófono y se queda a la espera de su nombre. */
   async function startEar() {
@@ -1076,12 +1154,12 @@ function boot() {
       const denied = ['NotAllowedError', 'NotFoundError', 'SecurityError'].includes(error?.name);
       log.warn('oído', error?.message);
       ear.close();
-      patchEar({ state: 'failed' });
+      patchEar({ state: 'failed', error: denied ? 'sin permiso de micrófono' : error?.message });
       patchVoice({ mic: false });
       toast(denied ? 'Sin permiso de micrófono no puedo oír «Jarvis». Toca la esfera para volver a pedirlo' : `No he podido preparar el oído: ${error?.message ?? 'fallo desconocido'}`, { duration: 9000 });
       return false;
     }
-    setTimeout(() => markEar(false), EAR_OK_MS);
+    earTimer = setTimeout(() => markEar(false), EAR_OK_MS);
     patchEar({ state: 'ready', progress: 1 });
     voice.start('wake');
     if (fresh || !settings.get('earLearned')) {
@@ -1115,8 +1193,12 @@ function boot() {
       else voice.expect();
       return;
     }
-    if (settings.get('ear') && ear.supported && store.get().ear.state !== 'loading' && !earCrashed()) {
-      startEar();
+    // Tocar la esfera es pedirlo: se prueba aunque la última vez saliera mal.
+    if (settings.get('ear') && ear.supported && store.get().ear.state !== 'loading') {
+      if (ear.open && ear.ready) {
+        voice.start('wake');
+        voice.expect();
+      } else startEar();
       return;
     }
     if (store.get().ear.state === 'loading') throw new Error('Todavía estoy preparando el oído. Un momento');
@@ -1191,6 +1273,7 @@ function boot() {
     showModes,
     toggleMenu,
     goHome,
+    exitMode,
     gather,
     identify,
     setView,
@@ -1234,6 +1317,21 @@ function boot() {
     onClose: () => floatingPanel.set(false),
     voiceSupported: startupVoice.supported,
     voices: startupVoice,
+    earCheck: () => createEarCheck({
+      read: () => {
+        const { ear: now, voice: state } = store.get();
+        const { heard } = ear;
+        return { supported: ear.supported, state: now.state, progress: now.progress, error: now.error ?? ear.stats.error, mic: state.mic, db: ear.loudness, stats: ear.stats, heard };
+      },
+      restart: () => {
+        markEar(false);
+        settings.set('ear', true);
+        voice.cancel({ force: true });
+        ear.dispose();
+        patchEar({ state: 'off', error: null });
+        startEar();
+      },
+    }),
     listening: { supported: speechIn.supported, ear: ear.supported, canWake: !isAppleMobile(), askConsent: () => consent.open() },
     onVoiceReport: () => announceReport(camera.state !== CameraState.OFF, true),
   });
@@ -1255,6 +1353,7 @@ function boot() {
     createRotateNotice(),
     toastHost,
     createCameraSwitch({ store, camera, run }),
+    createExitButton({ store, run }),
     panel.element,
     calibration.element,
     consent.element,
@@ -1292,10 +1391,12 @@ function boot() {
     ear,
     eye,
     sounds,
-    effects,
+    effects: heat,
     handsShown: () => overlay.shown,
     isSinging: () => cantani.singing,
     handRate: () => scheduler.stats('hands').hz,
+    // Lleno es «todas las que se piden»: pedir pocas es ahorro, no avería.
+    handsWanted: () => Math.max(4, pace.rate(performance.now())),
     isBusy: () => panel.isOpen || calibration.active || store.get().clean,
     /** Grados que separan el giro de la sesión del norte, o null si aún no hay lectura. */
     northOffset: (yaw) => (sensors.pose?.heading == null ? null : sensors.pose.heading - yaw),
@@ -1423,7 +1524,7 @@ function boot() {
     try {
       await setMode(mode);
       await camera$;
-      if (listens) startEar();
+      if (listens) handsSettled().then(startEar);
       await start.open(ready, () => {
         wake();
         root.classList.add('is-arriving');
@@ -1440,9 +1541,7 @@ function boot() {
       // Con el giroscopio ya en marcha, las fijadas van a su sitio de verdad.
       activeMode?.recall?.();
       if (withCamera && settings.get('ear') && earCrashed()) {
-        markEar(false);
-        settings.set('ear', false);
-        toast('El oído cerró la app la última vez: este teléfono no puede con él. Uso el dictado de Safari, tocando la esfera', { duration: 12_000 });
+        toast('El oído cerró la app dos veces seguidas, así que no lo enciendo solo', { duration: 14_000, action: { label: 'Probar otra vez', run: () => { markEar(false); startEar(); } } });
       }
       if (isAppleMobile() && settings.get('voiceCommands') && !settings.get('ear')) {
         toast('Si vas a usar la voz dentro del visor, toca ahora la esfera una vez con el dedo', { duration: 9000 });
@@ -1519,6 +1618,10 @@ function boot() {
     if (['waiting', 'active', 'paused'].includes(status)) head.start();
   });
   store.watch(['mode', 'visible'], syncSensors);
+  store.watch(['mode', 'started'], ({ mode, started }) => {
+    pointer.configure({ airHold: started && LEAVABLE.includes(mode) ? 900 : 0 });
+    if (started && mode === 'stark' && !settings.get('exitLearned')) toast('Para salir: mantén el pellizco un segundo, o di «Jarvis, sal»', { duration: 8000 });
+  }, { immediate: true });
   /** Hay algo delante que leer: la cámara baja un poco de luz. */
   store.watch(['mode', 'launcher', 'windows'], ({ mode, launcher, windows: list }) => {
     root.classList.toggle('has-surfaces', mode === 'spatial' && (launcher || list.open.length > list.minimized.length));
@@ -1609,9 +1712,19 @@ function boot() {
     overlay.draw(t, dt, { fingertips: settings.get('fingertips') && !store.get().clean, skeleton: settings.get('handSkeleton') || calibration.active || (stark && !store.get().clean), follow: stark, debug: settings.get('gestureDebug') });
   });
   loop.add('cantani', () => cantani.frame());
+  // Con el micrófono abierto y el reconocedor listo, siempre tiene que haber alguien atendiendo.
+  let deafSince = null;
+  loop.add('atento', (t) => {
+    const deaf = ear.open && ear.ready && !voice.active && store.get().ear.state === 'ready';
+    deafSince = deaf ? deafSince ?? t : null;
+    if (deaf && t - deafSince > 2500) {
+      deafSince = null;
+      log.warn('voz', 'Nadie atendía: vuelvo a escuchar');
+      voice.start('wake');
+    }
+  }, { fps: 1 });
   loop.add('compass', (t) => compass.update(t));
   let lastGovernor = 0;
-  let lastHandLoad = 0;
   let lastEffects = 0;
   let lastLight = -Infinity;
   let halved = 0;
@@ -1634,15 +1747,19 @@ function boot() {
       });
       if (next) camera.applyProfile(next);
     }
-    if (camera.state === CameraState.LIVE && t - lastEffects > 2000) {
+    if (camera.state === CameraState.LIVE && !start.active && t - lastEffects > 2000) {
       lastEffects = t;
-      if (effects.sample({ t, renderFps: fpsRender, cap: settings.get('powerSave') ? 30 : 60 })) {
-        log.info('aspecto', 'Nivel', effects.level);
-        syncEffects();
+      const change = heat.sample({ t, renderFps: fpsRender, cap: heat.now.interface });
+      if (change) {
+        log.info('calor', heat.now.name, `${change.why}, a los ${Math.round(change.t / 60)} min`);
+        syncPower();
+        if (change.to > change.from && change.to === 2) announce('El teléfono se está calentando. Bajo el ritmo para que aguante', { speech: L.powerOn[1] });
+        if (change.to === 3) toast('Está muy caliente. Quítale la funda o déjalo descansar unos minutos', { duration: 9000 });
       }
     }
     // Clavada en 30 con 60 pedidos no es lentitud: es iOS en modo de bajo consumo.
-    if (startupAnnounced && !start.active && fpsRender !== null && !settings.get('powerSave')) {
+    // Si antes iba a 60, es calor: de eso se ocupa `heat`.
+    if (startupAnnounced && !start.active && fpsRender !== null && !settings.get('powerSave') && !heat.wasFast) {
       halved = fpsRender > 28.5 && fpsRender < 31.5 ? halved + 1 : Math.min(0, halved);
       if (halved === 24) {
         halved = -Infinity;
@@ -1673,15 +1790,8 @@ function boot() {
       store.set({ light: level });
     }
     const reading = scheduler.stats('hands');
-    if (store.get().hands.status === 'ready' && camera.state === CameraState.LIVE && t - lastHandLoad > 2000) {
-      lastHandLoad = t;
-      const change = handLoad.sample({ t, renderFps: fpsRender, handsHz: reading.hz, cap: settings.get('powerSave') ? 30 : 60 });
-      if (change) {
-        applyHandLoad();
-        log.info('manos', 'Ajuste de carga', { change, ...handLoad.level, manos: handLoad.hands });
-        if (change === 'second-off') toast('El teléfono no llega con dos manos: sigo una y lo reintento luego', { duration: 5200 });
-      }
-    }
+    // Sin lecturas nuevas también hay que decidir: nadie delante, o toca buscar la otra mano.
+    if (reading.enabled) paceHands(performance.now());
     gestures.update({
       frame: controller.frame,
       counts: controller.counts,
@@ -1690,7 +1800,7 @@ function boot() {
       ms: reading.cost,
       state: pointer.state,
       target: pointer.targetName,
-      level: handLoad.level,
+      level: { hz: pace.rate(performance.now()) },
     });
   }, { fps: 4 });
 

@@ -157,6 +157,7 @@ const CONFIRM = {
   },
   gather: () => L.gathered,
   home: (_, { status }) => (status.mode === 'spatial' ? L.home : null),
+  exit: (_, { status, value }) => (value?.left ? (status.mode === 'spatial' ? L.home : null) : L.windowClosed),
   time: (_, { value }) => both(`Son las ${value.hour % 12 || 12}:${String(value.minute).padStart(2, '0')}, señor.`.replace('Son las 1:', 'Es la 1:'), spokenTime(value.hour, value.minute)),
   battery(_, { status }, pick) {
     if (status.battery) return both(`Batería al ${status.battery.percent} %${status.battery.charging ? ', cargando' : ''}, señor.`, batteryLine(status.battery, pick));
@@ -176,7 +177,7 @@ const MODE_VERB = {
   mode: 'cambiar de modo', 'ui.hide': 'ocultar la interfaz', 'ui.show': 'mostrar la interfaz', 'modes.show': 'mostrar los modos',
   'power.on': 'activar el ahorro', 'power.off': 'quitar el ahorro', 'app.open': 'abrir esa ventana', 'app.close': 'cerrar esa ventana',
   'windows.closeAll': 'cerrar todas las ventanas', 'camera.off': 'detener la cámara', 'camera.on': 'encender la cámara', note: 'guardar la nota',
-  'compass.on': 'mostrar la brújula', 'windows.move': 'mover la ventana', view: 'cambiar la cámara', home: 'ir a Inicio', 'game.start': 'empezar el juego', 'game.stop': 'parar el juego', music: 'poner música', 'lyrics.on': 'poner la letra', 'lyrics.off': 'quitar la letra', 'lyrics.follow': 'buscar esa letra', 'youtube.search': 'buscar en YouTube', dictate: 'abrir el dictado',
+  'compass.on': 'mostrar la brújula', 'windows.move': 'mover la ventana', view: 'cambiar la cámara', home: 'ir a Inicio', exit: 'salir', 'game.start': 'empezar el juego', 'game.stop': 'parar el juego', music: 'poner música', 'lyrics.on': 'poner la letra', 'lyrics.off': 'quitar la letra', 'lyrics.follow': 'buscar esa letra', 'youtube.search': 'buscar en YouTube', dictate: 'abrir el dictado',
 };
 
 /** Solo cifras leídas en ese momento. Lo que no se ha medido no se menciona. */

@@ -64,16 +64,28 @@
 .btn.voice-bar,
 .btn.voice-button,
 .camera-switch,
+.mode-exit,
 .cinema-controls,
 .game-board,
 .game-quit,
 .game.is-over .game-center,
 .immersive-hint {
   border: 0;
+  background: var(--glass-plain);
+  box-shadow: var(--glass-edge), var(--lift);
+}
+
+/* Los avisos salen encima de otro texto: sin desenfoque tienen que taparlo. */
+:is(.toast, .notice, .btn.voice-bar) {
+  background: linear-gradient(165deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02) 45%), rgb(28 32 45 / 0.93);
+}
+
+/* Desenfocar la cámara se recalcula en cada imagen y calienta mucho. Solo lo hace lo grande,
+   que es donde se nota: ventanas, ajustes y avisos que piden respuesta. */
+:is(.panel, .window-glass, .settings, .calibration, .consent, .game.is-over .game-center) {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-edge), var(--lift);
 }
 
 /* ------------------------------------------------------------------ isla */
@@ -408,6 +420,18 @@
   padding: 0 18px;
   border-radius: 28px;
   font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.btn.mode-exit {
+  position: absolute;
+  right: max(14px, var(--safe-r));
+  bottom: calc(max(10px, var(--safe-b)) + 66px);
+  z-index: 84;
+  min-height: 46px;
+  padding: 0 16px 0 12px;
+  border-radius: 23px;
+  font-size: min(0.9375rem, 18px);
   font-weight: 600;
 }
 

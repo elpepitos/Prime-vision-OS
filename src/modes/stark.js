@@ -21,6 +21,8 @@ const RAD = Math.PI / 180;
 const LOOK_AT = [0.3, 0.55, 0.8];
 /** Si no lo reconoce, un segundo intento pasado este tiempo, y ya. */
 const AGAIN_MS = 2600;
+/** Reconocer da mucho trabajo: tras acertar, un respiro antes de volver a mirar. */
+const JUDGE_REST_MS = 6000;
 /** Cuánto se queda abierta la ficha de lo que se acaba de reconocer. */
 const CARD_MS = 7000;
 const TAGS = 6;
@@ -70,10 +72,10 @@ export function createMode(ctx) {
   let looks = [];
   let watching = 0;
   let judging = false;
+  let judgedAt = -Infinity;
   let puzzled = -Infinity;
   let progress = 0;
   let tries = 0;
-  let held = 0;
   let labels = 1;
 
   // ---------------------------------------------------------------- lecturas
@@ -191,7 +193,7 @@ export function createMode(ctx) {
   /** Vista quieta dos segundos en algo: se marca y se dice qué es. */
   function watch(t, pose, hands) {
     const { analysis } = ctx.store.get();
-    if (!ctx.settings.get('identify') || ctx.eye.status === 'failed' || ctx.isBusy()) {
+    if (!ctx.settings.get('identify') || !ctx.effects.now.autoLook || ctx.eye.status === 'failed' || ctx.isBusy() || t - judgedAt < JUDGE_REST_MS) {
       progress = 0;
       return;
     }
@@ -227,6 +229,7 @@ export function createMode(ctx) {
       watching += 1;
       if (answer) {
         tries = 2;
+        judgedAt = performance.now();
         ctx.settings.set('lookLearned', true);
         ctx.onSeen(answer);
       } else if (run === watching - 1) {
@@ -260,15 +263,12 @@ export function createMode(ctx) {
     // Con las barras de Safari la isla baja a una esquina: la regla se queda arriba, sola.
     const above = box?.width > 0 && box.top < 60 && Math.abs(box.left + box.width / 2 - ctx.getStage().width / 2) < 80;
     island = above ? { above, half: box.width / 2, middle: box.top + box.height / 2, bottom: box.bottom } : { above, half: 0, middle: 12, bottom: 24 };
-    stopTop = document.querySelector('.camera-switch')?.getBoundingClientRect().top || ctx.getStage().height;
+    const lowest = [...document.querySelectorAll('.camera-switch, .mode-exit')].filter((item) => !item.hidden).map((item) => item.getBoundingClientRect().top);
+    stopTop = Math.min(ctx.getStage().height, ...lowest);
   }
 
   function frame(t, passed) {
-    // Con el teléfono justo, el visor se dibuja a la mitad de ritmo: lo demás va antes.
-    held += passed;
-    if (ctx.effects.level >= 2 && held < 28) return;
-    const dt = held;
-    held = 0;
+    const dt = passed;
     measurePage(t);
     const { width, height } = ctx.getStage();
     const state = ctx.store.get();
@@ -295,9 +295,9 @@ export function createMode(ctx) {
     const fov = (2 * Math.atan(width / 2 / space.focal)) / RAD;
     const model = {
       ...stage,
-      ratio: ctx.getPixelRatio(),
+      ratio: Math.min(1.5, ctx.getPixelRatio()),
       boot: still ? Infinity : t - born,
-      glow: ctx.effects.level < 2,
+      glow: ctx.effects.level < 1,
       textScale: ctx.settings.get('textScale'),
       box: { left: area.left, top: area.top, right: area.left + area.width * area.scale, bottom: area.top + area.height * area.scale },
       island,
@@ -326,7 +326,7 @@ export function createMode(ctx) {
       dials: [
         state.fpsVideo !== null && state.camera.state === 'live' && { name: 'Vídeo', value: state.fpsVideo, top: 60 },
         state.fpsRender !== null && { name: 'Interfaz', value: state.fpsRender, top: 60 },
-        state.hands.status === 'ready' && { name: 'Manos', value: ctx.handRate(), top: 30 },
+        state.hands.status === 'ready' && { name: 'Manos', value: ctx.handRate(), top: ctx.handsWanted() },
       ].filter(Boolean),
       facts: factsNow(state, hands.length, pose),
       labels,
@@ -352,14 +352,22 @@ export function createMode(ctx) {
       off.push(ctx.store.watch(['analysis'], showAnalysis, { immediate: true }));
       off.push(ctx.settings.on('change:analysis', () => showAnalysis(ctx.store.get())));
       off.push(ctx.store.watch(['seen'], ({ seen }) => { if (seen) mark(seen); }));
-      off.push(ctx.loop.add('stark', frame));
+      off.push(ctx.loop.add('stark', frame, { fps: ctx.effects.now.visor }));
       if (!ctx.isStill()) ctx.sounds.visor();
       // Con la imagen ya en marcha y el visor armado: cargar a la vez daría tirones.
-      const timer = setTimeout(() => {
+      let timer = null;
+      const prepare = () => {
         if (!ctx.settings.get('identify')) return;
+        const { hands, ear } = ctx.store.get();
+        // De uno en uno: los tres modelos cargando a la vez no caben.
+        if (hands.status === 'loading' || ear.state === 'loading' || performance.now() - born < BOOT_MS + 4000) {
+          timer = setTimeout(prepare, 1000);
+          return;
+        }
         ctx.eye.prepare().catch(() => {});
         if (!ctx.settings.get('lookLearned')) ctx.toast('Deja algo quieto en el centro dos segundos y te digo qué es', { duration: 5200 });
-      }, BOOT_MS + 600);
+      };
+      timer = setTimeout(prepare, BOOT_MS + 600);
       off.push(() => clearTimeout(timer));
     },
     exit() {

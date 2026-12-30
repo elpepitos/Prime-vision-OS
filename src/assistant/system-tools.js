@@ -56,6 +56,13 @@ export function registerSystemTools(tools, app) {
   });
 
   tools.register({
+    name: 'mode.exit',
+    title: 'Salir',
+    description: 'Vuelve a Inicio desde cualquier modo. Si ya se está ahí, cierra la ventana en uso.',
+    run: () => app.exitMode(),
+  });
+
+  tools.register({
     name: 'camera.start',
     title: 'Encender la cámara',
     description: 'Pide permiso si hace falta y muestra la imagen.',

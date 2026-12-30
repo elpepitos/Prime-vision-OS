@@ -3,7 +3,7 @@ import { MODE_IDS } from '../config/modes.js';
 import { DEFAULT_PROFILE } from '../vision/hands/pinch-detector.js';
 
 export const SETTINGS_KEY = 'pvos.settings';
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 /** Cada ajuste declara tipo, valor inicial y límites. Nada entra sin pasar por aquí. */
 export const SCHEMA = Object.freeze({
@@ -55,7 +55,8 @@ export const SCHEMA = Object.freeze({
   // Ventanas fijas en la habitación, con el giroscopio.
   anchor: { type: 'boolean', initial: true },
   anchorTune: { type: 'number', initial: 1, min: 0.75, max: 1.3, step: 0.05 },
-  smoothVideo: { type: 'boolean', initial: true },
+  /** Cámara a 60: más suave y mucho más calor. A petición. */
+  smoothVideo: { type: 'boolean', initial: false },
   glassBlur: { type: 'boolean', initial: true },
   handInFront: { type: 'boolean', initial: true },
   // Solo aparece si se pide.
@@ -63,6 +64,8 @@ export const SCHEMA = Object.freeze({
   /** Micrófono siempre abierto y entendido en el propio teléfono: basta con decir «Jarvis». */
   ear: { type: 'boolean', initial: true },
   earLearned: { type: 'boolean', initial: false },
+  /** También obedece órdenes enteras sin su nombre delante. */
+  earFree: { type: 'boolean', initial: true },
   // Apagado hasta que la persona lea a dónde va su voz y lo acepte: es el dictado del navegador.
   voiceCommands: { type: 'boolean', initial: false },
   voiceMode: { type: 'enum', initial: 'button', options: ['button', 'chat', 'wake'] },
@@ -87,6 +90,8 @@ export const SCHEMA = Object.freeze({
   /** Clave gratuita de la propia persona. Nunca sale en el diagnóstico. */
   youtubeKey: { type: 'text', initial: '', max: 60 },
   identify: { type: 'boolean', initial: true },
+  /** Ya sabe salir de un modo sin buscar ningún botón. */
+  exitLearned: { type: 'boolean', initial: false },
   /** Ya sabe que mirar algo dos segundos dice qué es. */
   lookLearned: { type: 'boolean', initial: false },
   gameSound: { type: 'boolean', initial: true },
@@ -122,11 +127,18 @@ const REPLACED_IN_3 = ['dwell', 'voiceName'];
  */
 const REPLACED_IN_4 = ['handCount', 'handReach', 'steadiness', 'pinch', 'calibrated', 'pinchClose', 'pinchOpen', 'pinchMix', 'pinchSlack', 'pinchAimMs', 'gesturePalm', 'dwell'];
 
+/**
+ * La V0.8.1 no se funde: la cámara a 60 por segundo deja de venir puesta. Y el oído vuelve a
+ * encenderse: antes se apagaba solo, para siempre, con cerrar la app deprisa una vez.
+ */
+const REPLACED_IN_5 = ['smoothVideo', 'ear'];
+
 export function migrate(stored) {
   const values = { ...(stored?.values ?? {}) };
   if ((stored?.version ?? 1) < 2) for (const key of REPLACED_IN_2) delete values[key];
   if ((stored?.version ?? 1) < 3) for (const key of REPLACED_IN_3) delete values[key];
   if ((stored?.version ?? 1) < 4) for (const key of REPLACED_IN_4) delete values[key];
+  if ((stored?.version ?? 1) < 5) for (const key of REPLACED_IN_5) delete values[key];
   return values;
 }
 

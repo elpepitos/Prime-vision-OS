@@ -16,7 +16,7 @@ import { normalize, sameWord, splitWake } from './text.js';
 
 /** Verbos por familia. El orden resuelve los empates. */
 const VERBS = {
-  off: ['desactiva', 'desactivar', 'desactive', 'apaga', 'apagar', 'apague', 'apagame', 'deten', 'detener', 'detenga', 'detente', 'para', 'parar', 'pare', 'corta', 'cortar', 'desconecta', 'deshabilita', 'suspende', 'sal', 'salir', 'salga'],
+  off: ['desactiva', 'desactivar', 'desactive', 'apaga', 'apagar', 'apague', 'apagame', 'deten', 'detener', 'detenga', 'detente', 'para', 'parar', 'pare', 'corta', 'cortar', 'desconecta', 'deshabilita', 'suspende', 'termina', 'terminar', 'sal', 'salir', 'salga'],
   on: ['activa', 'activar', 'active', 'activame', 'enciende', 'encender', 'encienda', 'enciendeme', 'prende', 'prender', 'prenda', 'prendeme', 'prendela', 'enciendela', 'inicia', 'iniciar', 'inicie', 'arranca', 'conecta', 'habilita', 'usa', 'usar', 'use', 'utiliza'],
   close: ['cierra', 'cerrar', 'cierre', 'cierrame'],
   hide: ['oculta', 'ocultar', 'oculte', 'ocultame', 'esconde', 'esconder', 'esconda', 'quita', 'quitar', 'quite', 'quitame', 'elimina', 'limpia', 'despeja', 'retira'],
@@ -159,6 +159,10 @@ const PHRASES = [
   [/^(?:suelta|soltar|suelta la|sueltala|sueltalo|desfija|desfijala|desancla|desanclala|despega|despegala|descuelga|descuelgala|desbloquea|desbloqueala|libera|liberala)(?: (?:la|esta|esa|las) (?:ventana|ventanas|pestaña|nota|notas|calculadora))?$/, () => act('windows.unpin', 'windows.pin', { pinned: false })],
   [/^(?:(?:quiero |vamos a |ponme a |a )?jugar|juguemos|juega|otra partida|una partida|entrename)(?: (?:un poco|algo|a algo|al juego|a estela))?$/, () => act('game.start', 'game.start')],
   [/^(?:sal|salir|al|fuera|termina|para|deja)(?: del?| el)? (?:juego|la partida|partida|jugar)$/, () => act('game.stop', 'game.stop')],
+  // Salir, dicho de cualquier manera. Es lo que se pide con prisa: no se puede exigir la frase exacta.
+  [/^(?:(?:quiero |ya )?(?:sal|salir|salga|salte|salirme|salgamos|sacame|sacanos)(?: ya| ahora)?(?: de (?:aqui|ahi|esto|eso|este modo|ese modo))?|(?:vuelve|volver|vuelveme|regresa|regresar|regresame|vamonos|atras|para atras|ve atras)(?: (?:atras|a la normalidad|a lo normal|al principio|como antes))?|modo normal|(?:pon |ponlo )?(?:todo )?normal|(?:(?:quita|quitame|apaga|desactiva|termina)(?:lo)?|cierra(?:lo|la)?)(?: ya)?(?: (?:el|ese|este|la|esa|esta) (?:visor|casco|traje|mascara|vista|hud))?|(?:quita|apaga|desactiva) (?:el )?(?:visor|casco|traje|hud))$/, (match) => (/^(?:quita|apaga|cierra|termina|desactiva|quitame)$/.test(match[0]) ? null : act('exit', 'mode.exit'))],
+  // «El modo está», «el modo tar»: el nombre se entiende mal casi siempre, pero salir es salir.
+  [/^(?:desactiva|desactivar|desactivame|quita|quitar|quitame|apaga|apagar|cierra|cerrar|termina|terminar|cancela|sal|salir|salte|sacame|para|detén|deten)(?: (?:de|del|el|la|ese|este|al))* modo(?: (?:es |de |el )?[a-z]{2,9})?$/, (match) => (/ahorro|limpio|dictado|energia|consumo/.test(match[0]) ? null : act('exit', 'mode.exit'))],
   // Cuando pide que deje de oírle, de verdad deja.
   [/^(?:deja de (?:escuchar|escucharme|oirme|oir)|no (?:me )?escuches(?: mas)?|(?:apaga|cierra|corta|desactiva|silencia) (?:el |tu )?(?:microfono|oido|oidos)|duerme|duermete|a dormir)$/, () => act('ear.off', 'voice.close')],
   // Dictado: a partir de ahí, todo lo que se diga va a la nota.
@@ -271,8 +275,8 @@ function resolve(verb, objects, words) {
     if (verb === 'less') return act('windows.smaller', 'windows.scale', { factor: 0.8 });
   }
 
-  // "Apaga el modo Stark" no dice adónde ir: se vuelve a la vista normal.
-  if (mode && stops) return mode === 'reality' ? null : act('mode', 'mode.set', { mode: 'reality' }, { mode: 'reality', leaving: mode });
+  // "Apaga el modo Stark" no dice adónde ir: se vuelve a Inicio.
+  if (mode && stops) return act('exit', 'mode.exit');
   if (mode && wants) return act('mode', 'mode.set', { mode }, { mode });
 
   if (has('home') && wants) return act('home', 'ui.home');
@@ -425,7 +429,7 @@ export function addressed(text) {
  * lo que queda es, letra por letra, una orden corriente.
  */
 const FUSED = /^(?:que|y|oye)?(?:j|y|g|c|k|h|ch|ll|tr)?a?[aei]r+(?:[bv]|d)i(?:s|z|x)?/;
-const USUAL = ['toma nota', 'fin de la nota', 'lee mis notas', 'prende la linterna', 'enciende la linterna', 'apaga la linterna', 'prende la luz', 'apaga la luz', 'pausa', 'siguiente', 'anterior', 'haz zoom', 'quita el zoom', 'qué es esto', 'qué hora es', 'pon música', 'para la música', 'pon bachata', 'abre la calculadora', 'abre YouTube', 'abre TikTok', 'abre Spotify', 'abre Cantani', 'pon la letra', 'quita la letra', 'abre notas', 'abre las notas', 'abre las fotos', 'cierra la ventana', 'cierra todo', 'cierra todas las ventanas', 'oculta todo', 'muestra todo', 've a inicio', 'aléjala', 'acércala', 'suéltala', 'activa el modo Stark', 'modo Stark', 'detén la cámara', 'cancela'];
+const USUAL = ['toma nota', 'fin de la nota', 'lee mis notas', 'prende la linterna', 'enciende la linterna', 'apaga la linterna', 'prende la luz', 'apaga la luz', 'pausa', 'siguiente', 'anterior', 'haz zoom', 'quita el zoom', 'qué es esto', 'qué hora es', 'pon música', 'para la música', 'pon bachata', 'abre la calculadora', 'abre YouTube', 'abre TikTok', 'abre Spotify', 'abre Cantani', 'pon la letra', 'quita la letra', 'abre notas', 'abre las notas', 'abre las fotos', 'cierra la ventana', 'cierra todo', 'cierra todas las ventanas', 'oculta todo', 'muestra todo', 've a inicio', 'aléjala', 'acércala', 'suéltala', 'activa el modo Stark', 'modo Stark', 'desactiva el modo Stark', 'desactiva Stark', 'quita el modo Stark', 'sal', 'salir', 'sal de ahí', 'detén la cámara', 'cancela'];
 const letters = (text) => normalize(text).replace(/ /g, '');
 const FUSED_ORDERS = new Map(USUAL.map((order) => [letters(order), order]));
 function unglue(text) {
@@ -434,6 +438,19 @@ function unglue(text) {
   if (!name) return null;
   // La última letra del nombre puede ser la primera de la orden: «Jarvisuéltala».
   return FUSED_ORDERS.get(joined.slice(name.length)) ?? FUSED_ORDERS.get(joined.slice(name.length - 1)) ?? null;
+}
+
+/** Órdenes que se entienden sin su nombre delante: enteras, claras y sin peligro si se cuela una. */
+const PLAIN = new Set(['torch.on', 'torch.off', 'mode', 'exit', 'home', 'app.open', 'app.close', 'windows.closeAll', 'windows.closeActive', 'ui.hide', 'ui.show', 'zoom.in', 'zoom.out', 'view', 'time', 'battery', 'music', 'look', 'lyrics.on', 'lyrics.off', 'dictate', 'compass.on', 'compass.off', 'sum', 'game.start']);
+
+/**
+ * El nombre es lo que peor se entiende, y sin él no pasaba nada. Una orden completa de dos a
+ * siete palabras vale por sí sola; una palabra suelta no, que se dice sin querer.
+ */
+export function plainOrder(text) {
+  const { intents, clean } = parseCommand(text);
+  const words = clean ? clean.split(' ').length : 0;
+  return words >= 2 && words <= 7 && intents.length > 0 && intents.every((intent) => intent.tool && PLAIN.has(intent.id));
 }
 
 /** De varias transcripciones posibles, la primera que se entiende. */
@@ -446,6 +463,7 @@ export const EXAMPLES = Object.freeze([
   `Activa el modo ${BRAND.modeNames.stark}`,
   'Abre la calculadora',
   'Oculta todo',
+  'Sal',
   'Pon la cámara en 0,5',
   'Haz zoom',
   '¿Qué es esto?',

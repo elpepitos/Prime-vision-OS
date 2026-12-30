@@ -15,7 +15,9 @@ self.onmessage = async ({ data }) => {
   if (data.type !== 'detect') return;
   try {
     await engine.setHands(data.count);
-    self.postMessage({ type: 'hands', id: data.id, hands: engine.detect(data.frame, data.time) });
+    const began = performance.now();
+    const hands = engine.detect(data.frame, data.time);
+    self.postMessage({ type: 'hands', id: data.id, hands, ms: performance.now() - began });
   } catch (error) {
     self.postMessage({ type: 'hands', id: data.id, error: error?.message ?? String(error) });
   } finally {

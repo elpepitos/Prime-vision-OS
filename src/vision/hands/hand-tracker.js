@@ -3,7 +3,9 @@ import { loadHandAssets } from './hand-assets.js';
 import { SearchWindow } from './search-window.js';
 
 const LOAD_TIMEOUT_MS = 40_000;
-const DETECT_TIMEOUT_MS = 4_000;
+const DETECT_TIMEOUT_MS = 6_000;
+/** El modelo la reduce por su cuenta: con menos no va más deprisa, solo ve peor. */
+const WIDTH = 640;
 
 /**
  * Lleva el fotograma de la cámara a MediaPipe y devuelve las manos en fracción de
@@ -22,7 +24,6 @@ export class HandTracker {
   #getView;
   #log;
   #onProgress;
-  #width = 640;
   #count = 1;
   #search = new SearchWindow();
   #canvas = null;
@@ -48,11 +49,6 @@ export class HandTracker {
 
   get zoomed() {
     return this.#search.current.w < 1;
-  }
-
-  /** Menos píxeles en ahorro de energía. */
-  setWidth(width) {
-    this.#width = width;
   }
 
   async load() {
@@ -92,7 +88,7 @@ export class HandTracker {
         if (data.type === 'ready') settle(resolve);
         else if (data.type === 'failed') settle(reject, new Error(data.message));
         else if (data.type === 'hands' && data.id === this.#pending?.id) {
-          this.#finish(data.error ? new Error(data.error) : null, data.hands);
+          this.#finish(data.error ? new Error(data.error) : null, { hands: data.hands, ms: data.ms ?? 0 });
         }
       };
       // Copia, no traspaso: si el worker falla, la página necesita los mismos datos.
@@ -110,7 +106,7 @@ export class HandTracker {
     if (!visible) return null;
 
     const window = this.#search.current;
-    const width = this.#width;
+    const width = WIDTH;
     const height = Math.max(64, Math.round((width * window.h * fullH) / (window.w * fullW)));
     if (this.#canvas.width !== width || this.#canvas.height !== height) {
       this.#canvas.width = width;
@@ -120,8 +116,9 @@ export class HandTracker {
     this.#context.drawImage(
       video, window.x * fullW, window.y * fullH, window.w * fullW, window.h * fullH, 0, 0, width, height,
     );
-    const found = await this.#detect(time);
-    if (!found) return null;
+    const answer = await this.#detect(time);
+    if (!answer) return null;
+    const { hands: found, ms } = answer;
 
     const inFrame = found.map((hand) => ({ ...hand, points: hand.points.map((p) => this.#search.toFrame(p, window)) }));
     this.#search.report(inFrame);
@@ -142,13 +139,15 @@ export class HandTracker {
       w: (window.w * fullW) / visible.sw,
       h: (window.h * fullH) / visible.sh,
     };
-    return { hands, delay: performance.now() - started, image };
+    return { hands, delay: performance.now() - started, spent: ms, image };
   }
 
   async #detect(time) {
     if (this.#engine) {
       await this.#engine.setHands(this.#count);
-      return this.#engine.detect(this.#canvas, time);
+      const began = performance.now();
+      const hands = this.#engine.detect(this.#canvas, time);
+      return { hands, ms: performance.now() - began };
     }
     const frame = await createImageBitmap(this.#canvas);
     if (!this.#worker) {
@@ -168,13 +167,13 @@ export class HandTracker {
     });
   }
 
-  #finish(error, hands = null) {
+  #finish(error, answer = null) {
     const pending = this.#pending;
     if (!pending) return;
     this.#pending = null;
     clearTimeout(pending.timer);
     if (error) pending.reject(error);
-    else pending.resolve(hands);
+    else pending.resolve(answer);
   }
 
   dispose() {

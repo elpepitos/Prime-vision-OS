@@ -156,6 +156,15 @@ export function createCompass({ settings, read, cardinalName }) {
  * Botón de corte. Está fuera de la capa escalada y del modo limpio: siempre
  * visible y siempre en el mismo sitio mientras la cámara captura.
  */
+/** Salir del modo, con el dedo. Con la mano no hace falta apuntarle: basta con mantener la pinza. */
+export function createExitButton({ store, run }) {
+  const element = button({ label: 'Salir', iconName: 'close', showLabel: true, className: 'mode-exit', onClick: () => run('mode.exit') });
+  store.watch(['mode', 'started', 'clean', 'playing'], ({ mode, started, clean, playing }) => {
+    element.hidden = !started || !mode || mode === 'spatial' || clean || playing;
+  }, { immediate: true });
+  return element;
+}
+
 export function createCameraSwitch({ store, camera, run }) {
   const element = button({ label: 'Detener', iconName: 'stop', showLabel: true, className: 'camera-switch' });
   const label = element.querySelector('.btn-label');

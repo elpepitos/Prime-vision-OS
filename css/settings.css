@@ -292,3 +292,34 @@ input[type='range']::-moz-range-thumb {
     flex-direction: row;
   }
 }
+
+.ear-check {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--fill);
+}
+
+.ear-says {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ear-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--fill-strong);
+}
+
+.ear-meter i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}

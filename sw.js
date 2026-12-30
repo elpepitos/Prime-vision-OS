@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = '1c732f804924';
+const VERSION = 'c885aac3d80f';
 const FILES = [
   './',
   './css/base.css',
@@ -81,12 +81,12 @@ const FILES = [
   './src/config/modes.js',
   './src/core/benchmark.js',
   './src/core/capabilities.js',
-  './src/core/effects-governor.js',
   './src/core/emitter.js',
   './src/core/files.js',
   './src/core/fps-meter.js',
   './src/core/frame-loop.js',
   './src/core/geometry.js',
+  './src/core/heat-governor.js',
   './src/core/logger.js',
   './src/core/rotation.js',
   './src/core/settings.js',
@@ -117,6 +117,7 @@ const FILES = [
   './src/spatial/space.js',
   './src/ui/calibration-panel.js',
   './src/ui/dom.js',
+  './src/ui/ear-check.js',
   './src/ui/floating.js',
   './src/ui/gesture-diagnostics.js',
   './src/ui/hand-cutout.js',
@@ -138,10 +139,11 @@ const FILES = [
   './src/vision/hands/hand-controller.js',
   './src/vision/hands/hand-engine.js',
   './src/vision/hands/hand-features.js',
+  './src/vision/hands/hand-follow.js',
+  './src/vision/hands/hand-pace.js',
   './src/vision/hands/hand-roster.js',
   './src/vision/hands/hand-tracker.js',
   './src/vision/hands/hand.worker.js',
-  './src/vision/hands/load-governor.js',
   './src/vision/hands/one-euro-filter.js',
   './src/vision/hands/pinch-calibration.js',
   './src/vision/hands/pinch-detector.js',

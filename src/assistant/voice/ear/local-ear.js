@@ -3,12 +3,22 @@ import { loadEarFiles } from './ear-files.js';
 
 /** Lo que tarda en apagarse el eco de su propia voz en la habitación. */
 const TAIL_MS = 280;
+/**
+ * Lo más que puede estar tapado. La voz del sistema de iOS a veces no avisa de que ha acabado, y
+ * entonces el oído se quedaba tapado para siempre: hablarle no servía de nada.
+ */
+const HUSH_LIMIT_MS = 18_000;
 /** El motor guarda memoria que no devuelve. En cuanto pide más de la inicial, se cambia por uno nuevo. */
 const HEAP_LIMIT = 540e6;
-/** Si en este tiempo no ha llegado ni un trozo de sonido, el sistema tiene el audio parado. */
+/** Cada cuánto se comprueba que sigue llegando sonido de verdad. iOS lo corta sin avisar. */
 const STALL_MS = 2500;
+/** Por debajo de esto no es silencio: es un micrófono que no da nada. */
+const DEAD_DB = -92;
 /** Sin respuesta en este tiempo, algo se ha roto. */
-const ANSWER_LIMIT_MS = 15_000;
+const ANSWER_LIMIT_MS = 45_000;
+/** Una frase más larga que esto se prueba antes por el principio: si no está el nombre, no era para él. */
+const TASTE_S = 3.4;
+const HEAD_S = 2.4;
 /** Lo dicho mientras el motor arranca se guarda y se atiende si no ha pasado demasiado. */
 const EARLY_MS = 9000;
 
@@ -30,6 +40,9 @@ export function createLocalEar({
   onHeard = () => {},
   onLost = () => {},
   onStall = () => {},
+  /** ¿Hace falta que lo llamen por su nombre? No, si se acaba de tocar la esfera o se dicta. */
+  needsName = () => false,
+  isCalled = () => true,
   log = null,
 } = {}) {
   const detector = new PhraseDetector();
@@ -39,12 +52,18 @@ export function createLocalEar({
   let wanted = false;
   let handlers = null;
   let hushed = 0;
+  let hushedAt = 0;
   let resumeAt = 0;
   let frames = 0;
+  let loudest = -100;
+  let guard = null;
+  let reopening = false;
   let serial = 0;
   let early = null;
   let sound = { db: -100, at: 0 };
-  let last = { ms: null, seconds: null, heap: null, count: 0 };
+  let last = { ms: null, seconds: null, heap: null, count: 0, noise: 0, spared: 0, reopened: 0, error: null };
+  /** Lo último que ha entendido. Solo en memoria, para la prueba del oído. */
+  let heard = null;
   /** Lo ya entendido que nadie ha recogido todavía. */
   const ready = [];
   const waiting = new Map();
@@ -84,6 +103,7 @@ export function createLocalEar({
 
   function fail(message) {
     log?.warn('oído', message);
+    last.error = message;
     dropEngine();
     // Una vez se levanta solo; si vuelve a caer, se dice.
     if (last.failed) {
@@ -103,11 +123,17 @@ export function createLocalEar({
       fail(data.message);
       return;
     }
-    last = { ms: Math.round(data.ms), seconds: asked?.seconds ?? null, heap: data.heap, count: last.count + 1 };
+    last = { ...last, failed: false, ms: Math.round(data.ms), seconds: asked?.seconds ?? null, heap: data.heap, count: last.count + 1 };
+    if (asked?.whole) {
+      if (isCalled(data.text ?? '')) ask(asked.whole);
+      else last.spared += 1;
+      return;
+    }
     if (data.heap > HEAP_LIMIT && !waiting.size) {
       dropEngine();
       if (wanted) prepare().catch((error) => onLost(error.message));
     }
+    heard = { text: data.text || '', at: scope.performance.now(), ms: last.ms };
     // Lo que se dijo antes de que él empezara a hablar sigue valiendo.
     if (!data.text || !wanted) return;
     onHeard(data.text);
@@ -130,22 +156,37 @@ export function createLocalEar({
 
   function understand(samples) {
     // Con ruido continuo no se acumula trabajo: solo interesa lo último.
-    if (waiting.size > 2) return;
+    if (waiting.size > 1) return;
+    const long = samples.length > TASTE_S * 16_000 && needsName();
+    if (long) ask(samples.slice(0, HEAD_S * 16_000), samples);
+    else ask(samples);
+  }
+
+  function ask(samples, whole = null) {
     const id = (serial += 1);
     const timer = setTimeout(() => waiting.has(id) && fail('sin respuesta'), ANSWER_LIMIT_MS);
-    waiting.set(id, { timer, seconds: samples.length / 16_000 });
+    waiting.set(id, { timer, seconds: samples.length / 16_000, whole });
     engine.postMessage({ type: 'phrase', id, samples }, [samples.buffer]);
   }
 
   function onFrame(frame) {
     frames += 1;
     measure(frame);
+    loudest = Math.max(loudest, sound.db);
+    if (hushed && scope.performance.now() - hushedAt > HUSH_LIMIT_MS) {
+      log?.warn('oído', 'Seguía tapado: lo destapo');
+      hushed = 0;
+    }
     if (hushed || scope.performance.now() < resumeAt) {
       if (detector.speaking) detector.reset();
       return;
     }
     const event = detector.push(frame);
     if (event === null) return;
+    if (event === 'noise') {
+      last.noise += 1;
+      return;
+    }
     if (event === 'start') {
       onSound();
       handlers?.onSound?.();
@@ -156,8 +197,53 @@ export function createLocalEar({
     else early = { samples, at: scope.performance.now() };
   }
 
+  /**
+   * El sonido se corta al abrir otra cámara, al volver de otra app o cuando un vídeo se queda el
+   * audio, y Safari no lo dice. Primero se despierta; si no basta, se abre de nuevo.
+   */
+  function watch() {
+    clearInterval(guard);
+    let before = frames;
+    let misses = 0;
+    guard = setInterval(async () => {
+      if (!microphone || reopening || scope.document?.hidden) return;
+      const dead = frames === before || (frames - before > 50 && loudest < DEAD_DB);
+      before = frames;
+      loudest = -100;
+      misses = dead ? misses + 1 : 0;
+      if (misses === 1) microphone.wake?.();
+      if (misses === 2 || misses === 6) {
+        reopening = true;
+        last.reopened += 1;
+        log?.warn('oído', 'Sin sonido: abro el micrófono otra vez');
+        try {
+          microphone.stop();
+          microphone = await openMicrophone({ onFrame, onLost: lost });
+          if (!wanted) close();
+        } catch (error) {
+          microphone = null;
+          onMic(false);
+          onLost(error?.message ?? 'El micrófono no vuelve');
+        } finally {
+          reopening = false;
+        }
+      }
+      if (misses === 4) onStall();
+    }, STALL_MS);
+    // Solo en las pruebas: que no mantenga vivo el proceso.
+    guard?.unref?.();
+  }
+
+  function lost() {
+    if (reopening) return;
+    microphone = null;
+    onMic(false);
+    if (wanted) onLost('El micrófono se ha cerrado');
+  }
+
   function close() {
     wanted = false;
+    clearInterval(guard);
     detector.reset();
     ready.length = 0;
     early = null;
@@ -180,7 +266,11 @@ export function createLocalEar({
       return engine !== null;
     },
     get stats() {
-      return { ...last };
+      return { ...last, frames, hushed: hushed > 0 };
+    },
+    /** Lo último que ha entendido, fuera o no para él. No sale del teléfono ni al diagnóstico. */
+    get heard() {
+      return heard;
     },
     /** Lo fuerte que suena ahora, en decibelios, o null con el micrófono cerrado. */
     get loudness() {
@@ -193,7 +283,7 @@ export function createLocalEar({
       const engine$ = prepare();
       engine$.catch(() => {});
       if (!microphone) {
-        const opened = await openMicrophone({ onFrame, onLost: () => { microphone = null; onMic(false); if (wanted) onLost('El micrófono se ha cerrado'); } });
+        const opened = await openMicrophone({ onFrame, onLost: lost });
         if (!wanted) {
           opened.stop();
           return false;
@@ -201,7 +291,7 @@ export function createLocalEar({
         microphone = opened;
         frames = 0;
         onMic(true);
-        setTimeout(() => { if (microphone === opened && !frames) onStall(); }, STALL_MS);
+        watch();
       }
       await engine$;
       return true;
@@ -215,6 +305,7 @@ export function createLocalEar({
     /** @param on true mientras suena su voz */
     hush(on) {
       hushed = Math.max(0, hushed + (on ? 1 : -1));
+      if (on) hushedAt = scope.performance.now();
       if (on) detector.reset();
       else resumeAt = scope.performance.now() + TAIL_MS;
     },
@@ -293,5 +384,5 @@ async function browserMicrophone({ onFrame, onLost }) {
     stop();
     throw error;
   }
-  return { stop };
+  return { stop, wake };
 }

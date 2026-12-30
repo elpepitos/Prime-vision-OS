@@ -6,10 +6,10 @@ export const BONES = Object.freeze([
 ]);
 export const TIPS = Object.freeze([4, 8, 12, 16, 20]);
 
-/** Lo que se adelanta cada punto para alcanzar a la imagen: el modelo siempre llega tarde. */
-const AHEAD = 0.85;
+/** Sin poder seguir la imagen, lo que se adelanta cada punto para alcanzarla. */
 const AHEAD_MS = 120;
 const FADE_MS = 160;
+const NEAR_MS = 60;
 
 const palmOf = (points) => ({ x: (points[0].x + points[5].x + points[17].x) / 3, y: (points[0].y + points[5].y + points[17].y) / 3 });
 
@@ -17,25 +17,33 @@ const palmOf = (points) => ({ x: (points[0].x + points[5].x + points[17].x) / 3,
  * Las diez yemas, cada una en su dedo. Azules; el pulgar y el índice se ponen verdes al
  * tocarse, y se ve venir la pulsación.
  *
- * El modelo da entre 15 y 30 posiciones por segundo y con retraso; la pantalla dibuja 60.
- * Entre una y otra cada punto avanza a la velocidad que lleva la palma, que es mucho más
- * estable que la de cada dedo.
+ * Entre una lectura del modelo y la siguiente, los puntos van con la imagen (`follower`): se
+ * mueven cuando ella cambia, ni antes ni después. Si el teléfono no puede leerla, avanzan a la
+ * velocidad de la palma, que es más estable que la de cada dedo.
+ *
+ * @param follower seguimiento en la imagen; `toFrame` y `toScreen` pasan de una medida a otra
  */
-export function createHandOverlay({ getStage }) {
+export function createHandOverlay({ getStage, follower = null, toFrame = (p) => p, toScreen = (p) => p }) {
   const canvas = h('canvas', { class: 'hand-overlay', 'aria-hidden': 'true', hidden: true });
   const ctx = canvas.getContext('2d');
   const hands = new Map();
   let drawn = false;
+  let drawnAt = null;
 
   function wipe() {
+    drawnAt = null;
     if (!drawn) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     canvas.hidden = true;
     drawn = false;
   }
 
-  /** @param frame lo que sabe el controlador; @param taken cuándo se tomó esa imagen */
-  function update(frame, taken) {
+  /**
+   * @param frame lo que sabe el controlador
+   * @param taken cuándo se tomó esa imagen
+   * @param number qué cuadro de la cámara era
+   */
+  function update(frame, taken, number = null) {
     for (const id of hands.keys()) if (!frame.hands.some((hand) => hand.id === id)) hands.get(id).gone ??= taken;
     for (const hand of frame.hands) {
       const before = hands.get(hand.id);
@@ -47,20 +55,44 @@ export function createHandOverlay({ getStage }) {
       const dt = before ? taken - before.taken : 0;
       let speed = { x: 0, y: 0 };
       if (before && dt > 5 && dt < 250) {
-        speed = { x: before.speed.x + ((palm.x - before.palm.x) / dt - before.speed.x) * 0.6, y: before.speed.y + ((palm.y - before.palm.y) / dt - before.speed.y) * 0.6 };
+        speed = { x: before.speed.x + ((palm.x - before.palm.x) / dt - before.speed.x) * 0.8, y: before.speed.y + ((palm.y - before.palm.y) / dt - before.speed.y) * 0.8 };
       }
+      if (follower && number !== null) follower.set(hand.id, hand.points.map(toFrame), number);
       hands.set(hand.id, { ...hand, palm, speed, taken, shown: before?.shown ?? null, near: before?.near ?? 0, gone: null });
     }
   }
 
+  /** Dónde va cada punto ahora mismo. */
+  function place(hand, t) {
+    const followed = follower?.frames ? follower.get(hand.id) : null;
+    if (followed) return followed.map(toScreen);
+    const lead = Math.min(AHEAD_MS, Math.max(0, t - hand.taken));
+    return hand.points.map((p) => ({ x: p.x + hand.speed.x * lead, y: p.y + hand.speed.y * lead }));
+  }
+
   function draw(t, dt, { fingertips, skeleton, debug, follow = false }) {
-    for (const [id, hand] of hands) if (hand.gone !== null && t - hand.gone > FADE_MS + 200) hands.delete(id);
+    for (const [id, hand] of hands) {
+      if (hand.gone === null || t - hand.gone <= FADE_MS + 200) continue;
+      hands.delete(id);
+      follower?.drop(id);
+    }
     if (!hands.size || !(fingertips || skeleton || debug || follow)) {
       wipe();
       return;
     }
+    const k = 1 - Math.exp(-dt / NEAR_MS);
+    let settled = Boolean(follower?.frames);
+    for (const hand of hands.values()) {
+      const goal = hand.pinching ? 1 : 0;
+      if (hand.gone !== null || Math.abs(goal - hand.near) > 0.02) settled = false;
+      hand.near = Math.abs(goal - hand.near) > 0.02 ? hand.near + (goal - hand.near) * k : goal;
+    }
+    // Si la imagen no ha cambiado, los puntos tampoco: no se vuelve a pintar.
+    const stamp = `${follower?.version}|${fingertips}|${skeleton}|${debug}|${hands.size}`;
+    if (settled && stamp === drawnAt) return;
+    drawnAt = stamp;
     const { width, height } = getStage();
-    const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+    const ratio = Math.min(1.5, globalThis.devicePixelRatio || 1);
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
@@ -69,12 +101,8 @@ export function createHandOverlay({ getStage }) {
     drawn = true;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const k = 1 - Math.exp(-dt / 22);
     for (const hand of hands.values()) {
-      const lead = Math.min(AHEAD_MS, Math.max(0, t - hand.taken)) * AHEAD;
-      const goal = hand.points.map((p) => ({ x: p.x + hand.speed.x * lead, y: p.y + hand.speed.y * lead }));
-      hand.shown = hand.shown ? hand.shown.map((p, i) => ({ x: p.x + (goal[i].x - p.x) * k, y: p.y + (goal[i].y - p.y) * k })) : goal;
-      hand.near += ((hand.pinching ? 1 : 0) - hand.near) * k;
+      hand.shown = place(hand, t);
       const alpha = hand.gone === null ? 1 : Math.max(0, 1 - (t - hand.gone) / FADE_MS);
       const size = Math.max(5, Math.min(11, Math.hypot(hand.points[0].x - hand.points[9].x, hand.points[0].y - hand.points[9].y) * 0.075));
       if (skeleton || debug) bones(hand, alpha);
@@ -133,6 +161,7 @@ export function createHandOverlay({ getStage }) {
     draw,
     clear() {
       hands.clear();
+      follower?.clear();
       wipe();
     },
     /** Cada mano como se ve ahora: adelantada y suavizada. El visor de Stark dibuja encima. */

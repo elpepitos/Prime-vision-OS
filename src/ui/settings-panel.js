@@ -12,7 +12,7 @@ const percent = (value) => `${Math.round(value * 100)} %`;
  * Ajustes. Vive fuera de la capa escalada: aunque alguien deje la interfaz
  * diminuta o descolocada, siempre puede volver aquí y arreglarlo.
  */
-export function createSettingsPanel({ settings, run, getSystem, tools, rack, bench, onClose, voiceSupported = false, voices = null, listening = { supported: false }, onVoiceReport = () => {} }) {
+export function createSettingsPanel({ settings, run, getSystem, tools, rack, bench, onClose, voiceSupported = false, voices = null, listening = { supported: false }, earCheck = () => null, onVoiceReport = () => {} }) {
   let section = 'display';
   const nav = h('div', { class: 'settings-nav', role: 'tablist', 'aria-label': 'Secciones de ajustes' });
   const body = h('div', { class: 'settings-body', role: 'tabpanel', tabIndex: 0 });
@@ -165,7 +165,7 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
             ['auto', 'Automática'],
             ...Object.values(PROFILES).map((profile) => [profile.id, `${profile.name}, ${profile.height}p`]),
           ], 'Automática baja la resolución si el teléfono no llega'),
-          toggle('smoothVideo', 'Imagen a 60 por segundo', 'Más fluida. Vuelve sola a 30 con poca luz o si el teléfono no llega'),
+          toggle('smoothVideo', 'Imagen a 60 por segundo', 'Más fluida, pero calienta mucho el teléfono. Vuelve sola a 30 si no llega'),
           note(
             camera.zoomModel.mode === 'native'
               ? `Zoom de la cámara, de ${formatNumber(camera.zoomModel.min, 1)}× a ${formatNumber(camera.zoomModel.max, 1)}×.`
@@ -253,7 +253,9 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
         return [
           note(sphere.message),
           listening.ear && toggle('ear', `Oír «${BRAND.assistant}» sin tocar nada`, 'El micrófono queda abierto y todo se entiende dentro del teléfono: ni el audio ni el texto salen de él. Una luz naranja lo avisa'),
-          listening.ear && note('Gasta algo más de batería. Si lo apagas queda el dictado del navegador, de abajo, que se abre tocando la esfera.'),
+          listening.ear && toggle('earFree', 'Obedecer también sin decir su nombre', 'Solo órdenes enteras, como «prende la linterna»'),
+          listening.ear && heading('Prueba del oído'),
+          listening.ear && earCheck(),
           h('label', { class: 'field field-toggle' }, h('span', {}, 'Dictado del navegador', h('small', { text: 'Toca la esfera y habla. Se usa si el otro está apagado' })), listen),
           note(
             listening.supported

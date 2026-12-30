@@ -57,7 +57,7 @@ export class VirtualPointer {
   #press = null;
   #aimed = null;
   #dwell = new DwellTimer();
-  #options = { dwell: false, scroll: true, label: true };
+  #options = { dwell: false, scroll: true, label: true, airHold: 0 };
   #lost = false;
   #pinch = 0;
   #flash = null;
@@ -66,7 +66,7 @@ export class VirtualPointer {
   #text = null;
   #counts = { clicks: 0, dwellClicks: 0, holds: 0, drags: 0, slipped: 0, savedByLoss: 0, cancelledByLoss: 0 };
 
-  /** @param onEvent (nombre, texto) => void con "click", "dwell", "drag", "cancel" y "touch" */
+  /** @param onEvent (nombre, texto) => void con "click", "dwell", "drag", "cancel", "touch" y "air" */
   constructor({ cursor = null, doc = document, now = () => performance.now(), onEvent = () => {} } = {}) {
     this.#cursor = cursor;
     this.#label = cursor?.querySelector('.cursor-label') ?? null;
@@ -178,7 +178,9 @@ export class VirtualPointer {
     this.#dwell.cancel();
     this.#cursor?.style.setProperty('--dwell', '0');
 
-    const hold = Number(control?.dataset.hold);
+    // Mantener la pinza en el aire también es un gesto: sirve para salir sin apuntar a nada.
+    const air = !control && this.#options.airHold > 0 && this.overNothing;
+    const hold = air ? this.#options.airHold : Number(control?.dataset.hold);
     if (hold > 0) {
       press.kind = 'hold';
       this.#cursor?.style.setProperty('--hold', `${hold}ms`);
@@ -187,7 +189,8 @@ export class VirtualPointer {
         press.kind = 'done';
         this.#cursor?.classList.remove('is-holding');
         this.#counts.holds += 1;
-        this.#click(control);
+        if (air) this.#onEvent('air');
+        else this.#click(control);
         this.#reflect();
       }, hold);
       return;

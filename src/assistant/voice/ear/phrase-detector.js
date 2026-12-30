@@ -18,8 +18,13 @@ const QUIET_DB = -58;
 const BEFORE_MS = 380;
 const AFTER_MS = 620;
 const MIN_MS = 260;
-/** Una frase más larga se corta aquí y sigue en la siguiente. */
+/** Al dictar, una frase más larga se corta aquí y sigue en la siguiente. */
 const MAX_MS = 12_000;
+/**
+ * Nadie da una orden de siete segundos sin respirar: eso es música, la tele o una conversación
+ * al lado. No se le pasa al reconocedor, que es lo que más trabajo da, y se toma por fondo.
+ */
+const ORDER_MS = 7000;
 /** Al abrir el micrófono, lo que se tarda en saber cómo suena la habitación. */
 const LEARN_FRAMES = 20;
 const KEEP_FRAMES = 12;
@@ -53,6 +58,7 @@ export class PhraseDetector {
   #quiet = 0;
   #voiced = 0;
   #heard = 0;
+  #sum = 0;
   #afterMs = AFTER_MS;
 
   get speaking() {
@@ -66,7 +72,7 @@ export class PhraseDetector {
 
   /**
    * @param frame Float32Array de 320 muestras
-   * @returns {null | "start" | Float32Array} la frase entera cuando termina
+   * @returns {null | "start" | "noise" | Float32Array} la frase entera cuando termina
    */
   push(frame) {
     const db = level(frame);
@@ -89,15 +95,23 @@ export class PhraseDetector {
       this.#before = [];
       this.#quiet = 0;
       this.#voiced = 3;
+      this.#sum = 0;
       return 'start';
     }
     this.#frames.push(frame);
+    this.#sum += db;
     if (db > Math.max(QUIET_DB, this.#floor + STAY_DB)) {
       this.#quiet = 0;
       this.#voiced += 1;
     } else this.#quiet += 1;
-    const long = this.#frames.length * FRAME_MS >= MAX_MS;
-    if (this.#quiet * FRAME_MS < this.#afterMs && !long) return null;
+    const length = this.#frames.length * FRAME_MS;
+    if (this.#afterMs === AFTER_MS && length >= ORDER_MS) {
+      const mean = this.#sum / this.#frames.length;
+      this.reset();
+      this.#floor = Math.max(this.#floor, mean - 3);
+      return 'noise';
+    }
+    if (this.#quiet * FRAME_MS < this.#afterMs && length < MAX_MS) return null;
     // El silencio del final solo da trabajo: se deja un poco, para no morder la última letra.
     const frames = this.#frames.slice(0, this.#frames.length - Math.max(0, this.#quiet - KEEP_FRAMES));
     const voiced = this.#voiced;
