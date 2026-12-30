@@ -292,7 +292,7 @@ export function mount(host, { settings, toast, cantani, desk, media, music, song
     color.setAttribute('aria-label', `Color de la letra: ${name}`);
     if (shown === 'find') rows();
     if (missing) {
-      setText(lost, missing.why ? `«${missing.song.title}»: ${missing.why.toLowerCase().replace(/\.$/, '')}.` : `No sé en qué vídeo está «${missing.song.title}».`);
+      setText(lost, missing.why ? `«${missing.song.title}»: ${missing.why.charAt(0).toLowerCase()}${missing.why.slice(1).replace(/\.$/, '')}.` : `No sé en qué vídeo está «${missing.song.title}».`);
       lookUp.href = `https://m.youtube.com/results?search_query=${encodeURIComponent(`${missing.song.artist} ${missing.song.title}`)}`;
       toKey.hidden = Boolean(settings.get('youtubeKey'));
     }
