@@ -1,0 +1,16 @@
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (check, ms) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await check()) return Date.now() - t || 1; } catch {} await wait(80); } return 0; };
+const out = { sesion: navigator.audioSession?.type ?? null };
+out.ready = await until(() => document.documentElement.classList.contains('is-ready'), 40000);
+for (const [k, v] of Object.entries({ bootSequence: false, startupVoice: false, ear: false, lastMode: 'spatial', calibrated: true, handsLearned: true, songsAllowed: true })) pvos.settings.set(k, v);
+document.querySelector('.power').click();
+out.live = await until(() => pvos.camera.state === 'live', 15000);
+const events = [];
+addEventListener('message', (e) => { if (/youtube/.test(e.origin)) { try { const d = JSON.parse(e.data); if (d.event !== 'infoDelivery' || d.info?.playerState !== undefined || d.info?.currentTime > 0) events.push([Math.round(performance.now()), d.event, d.info?.playerState ?? null, d.info?.currentTime ?? null, d.event === 'onError' ? d.info : null]); } catch {} } });
+out.orden = await pvos.tools.execute('cantani.play', { query: 'Queen Bohemian Rhapsody' }, { source: 'voice' }).catch((e) => String(e));
+await wait(25000);
+out.frames = [...document.querySelectorAll('iframe')].map((f) => ({ src: f.src.slice(0, 120), allow: f.allow }));
+out.events = events.slice(0, 60);
+out.texto = document.querySelector('.window')?.innerText?.slice(0, 600) ?? null;
+out.log = pvos.log.entries().map((e) => `${e.level} ${e.area} ${e.message} ${typeof e.detail === 'object' ? JSON.stringify(e.detail) : e.detail ?? ''}`);
+return out;

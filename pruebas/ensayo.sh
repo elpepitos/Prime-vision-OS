@@ -10,12 +10,18 @@ xcrun simctl list devices available | grep $ID | tee $OUT/simulador.txt
 xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b > /dev/null
 xcrun simctl install $ID simbuild/Build/Products/Debug-iphonesimulator/PrimeVision.app
 xcrun simctl privacy $ID grant microphone com.elpepitos.primevision
-for guion in ${GUIONES:-inicio}; do
+# Para el permiso de voz no hay orden: se anota donde lo anotaría el sistema.
+TCC=$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Library/TCC/TCC.db
+sqlite3 "$TCC" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags) VALUES ('kTCCServiceSpeechRecognition','com.elpepitos.primevision',0,2,4,1,0);" 2>&1 | tee -a $OUT/simulador.txt
+sqlite3 "$TCC" "SELECT service, client, auth_value FROM access;" >> $OUT/simulador.txt
+xcrun simctl spawn $ID launchctl stop com.apple.tccd
+bash pruebas/voces.sh
+for guion in ${GUIONES:-inicio jarvis musica}; do
   xcrun simctl terminate $ID com.elpepitos.primevision 2>/dev/null
   rm -f /tmp/$guion.json
-  SIMCTL_CHILD_PRIME_URL=http://localhost:8099/ SIMCTL_CHILD_PRIME_ENSAYO=$PWD/pruebas/$(cat pruebas/guiones/$guion.manos) SIMCTL_CHILD_PRIME_GUION=$PWD/pruebas/guiones/$guion.js SIMCTL_CHILD_PRIME_SALIDA=/tmp/$guion.json \
+  SIMCTL_CHILD_PRIME_VOZ=$PWD/pruebas/ordenes.wav SIMCTL_CHILD_PRIME_URL=http://localhost:8099/ SIMCTL_CHILD_PRIME_ENSAYO=$PWD/pruebas/$(cat pruebas/guiones/$guion.manos) SIMCTL_CHILD_PRIME_GUION=$PWD/pruebas/guiones/$guion.js SIMCTL_CHILD_PRIME_SALIDA=/tmp/$guion.json \
     xcrun simctl launch --stdout=/tmp/$guion.out --stderr=/tmp/$guion.err $ID com.elpepitos.primevision
-  for i in $(seq 1 50); do
+  for i in $(seq 1 60); do
     [ $((i % 8)) = 0 ] && xcrun simctl io $ID screenshot --type=jpeg $OUT/$guion-$i.jpg > /dev/null 2>&1
     [ -f /tmp/$guion.json ] && break
     sleep 2
@@ -23,5 +29,5 @@ for guion in ${GUIONES:-inicio}; do
   xcrun simctl io $ID screenshot --type=jpeg $OUT/$guion-fin.jpg > /dev/null 2>&1
   cp /tmp/$guion.json $OUT/ 2>/dev/null; tail -c 4000 /tmp/$guion.err > $OUT/$guion.err.txt
 done
-xcrun simctl spawn $ID log show --last 6m --style compact --predicate 'process == "PrimeVision"' 2>/dev/null | grep -iE "error|fault|speech|audio" | tail -60 > $OUT/sistema.txt
+xcrun simctl spawn $ID log show --last 10m --style compact --predicate 'process == "PrimeVision"' 2>/dev/null | grep -iE "error|fault|speech|audio" | tail -60 > $OUT/sistema.txt
 ls -la $OUT

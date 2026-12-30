@@ -10,6 +10,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private let camera = CameraController()
     private let hands = HandTracker()
     private let ear = Ear()
+    private let voice = Voice()
     private let phone = PhoneState()
     private var webView: WKWebView!
     private var rehearsal: Rehearsal?
@@ -146,6 +147,26 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         }
         bridge.on("ear.pause") { [unowned self] args, answer in
             self.ear.set(pause: args["ms"] as? Double ?? 700)
+            answer([:])
+        }
+
+        bridge.on("voice.list") { [unowned self] _, answer in answer(["voices": self.voice.list]) }
+        bridge.on("voice.play") { [unowned self] args, answer in
+            guard let id = args["id"] as? Int, let text = args["audio"] as? String, let data = Data(base64Encoded: text) else {
+                answer(["outcome": "error"])
+                return
+            }
+            self.voice.play(id: id, data: data, answer: answer)
+        }
+        bridge.on("voice.stop") { [unowned self] args, answer in
+            if let id = args["id"] as? Int { self.voice.stop(id: id) }
+            answer([:])
+        }
+        bridge.on("voice.say") { [unowned self] args, answer in
+            self.voice.say(args["text"] as? String ?? "", voice: args["voice"] as? String ?? "", rate: args["rate"] as? Double ?? 0.91, pitch: args["pitch"] as? Double ?? 0.86, answer: answer)
+        }
+        bridge.on("voice.hush") { [unowned self] _, answer in
+            self.voice.hush()
             answer([:])
         }
 

@@ -19,6 +19,7 @@ final class Ear: NSObject {
     private var hushed = false
     private var pause = 0.7
     private var timer: Timer?
+    private var playback: DispatchSourceTimer?
 
     private var text = ""
     private var options: [String] = []
@@ -54,7 +55,7 @@ final class Ear: NSObject {
     }
 
     var status: Payload {
-        ["open": wanted, "running": engine.isRunning, "reopened": reopened, "onDevice": recognizer?.supportsOnDeviceRecognition ?? false, "locale": recognizer?.locale.identifier ?? "", "level": Double(lock.withLock { level })]
+        ["open": wanted, "running": playback != nil || engine.isRunning, "reopened": reopened, "onDevice": recognizer?.supportsOnDeviceRecognition ?? false, "locale": recognizer?.locale.identifier ?? "", "level": Double(lock.withLock { level })]
     }
 
     // MARK: - Órdenes
@@ -103,13 +104,16 @@ final class Ear: NSObject {
         timer?.invalidate()
         timer = nil
         drop()
+        playback?.cancel()
+        playback = nil
+        guard testFile == nil else { return }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
     }
 
     func hush(_ on: Bool) {
         guard on != hushed else { return }
-        hushed = on
+        lock.withLock { hushed = on }
         guard wanted else { return }
         if on { drop() } else { begin() }
     }
@@ -126,6 +130,10 @@ final class Ear: NSObject {
     }
 
     private func listen() throws {
+        if let testFile {
+            try rehearse(testFile)
+            return
+        }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         try Self.prepareSession()
@@ -141,10 +149,31 @@ final class Ear: NSObject {
         lock.withLock { bufferAt = now }
     }
 
+    /// El archivo entra a la misma velocidad que entraría una voz; al acabar, silencio.
+    private func rehearse(_ url: URL) throws {
+        guard playback == nil else { return }
+        let file = try AVAudioFile(forReading: url)
+        let size = AVAudioFrameCount(file.processingFormat.sampleRate / 20)
+        let clock = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "prime.oido", qos: .userInitiated))
+        clock.schedule(deadline: .now(), repeating: 0.05)
+        clock.setEventHandler { [weak self] in
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: size) else { return }
+            if file.framePosition < file.length { try? file.read(into: buffer, frameCount: size) }
+            if buffer.frameLength == 0 {
+                buffer.frameLength = size
+                memset(buffer.floatChannelData![0], 0, Int(size) * MemoryLayout<Float>.size)
+            }
+            self?.take(buffer)
+        }
+        clock.resume()
+        playback = clock
+        lock.withLock { bufferAt = now }
+    }
+
     private func take(_ buffer: AVAudioPCMBuffer) {
         measure(buffer)
-        guard !hushed else { return }
-        request?.append(buffer)
+        // Esto llega por el hilo del sonido, y la petición se cambia en el principal.
+        lock.withLock { hushed ? nil : request }?.append(buffer)
     }
 
     private func measure(_ buffer: AVAudioPCMBuffer) {
@@ -174,7 +203,7 @@ final class Ear: NSObject {
         request.contextualStrings = Self.hints
         request.taskHint = .confirmation
         request.addsPunctuation = false
-        self.request = request
+        lock.withLock { self.request = request }
         startedAt = now
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async { self?.receive(result, error, mine) }
@@ -183,9 +212,12 @@ final class Ear: NSObject {
 
     private func drop() {
         turn += 1
-        request?.endAudio()
+        let old = lock.withLock {
+            defer { request = nil }
+            return request
+        }
+        old?.endAudio()
         task?.cancel()
-        request = nil
         task = nil
         text = ""
         options = []

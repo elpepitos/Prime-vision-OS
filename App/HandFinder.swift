@@ -18,6 +18,8 @@ final class HandFinder {
         var points: [Point]
         var confidence: Double
         var left: Bool
+        /// La misma mano conserva su número mientras no se pierda.
+        var id = 0
 
         /// Solo cuentan los puntos que de verdad ve.
         var box: CGRect {
@@ -31,8 +33,6 @@ final class HandFinder {
     private struct Track {
         var hand: Hand
         var move = CGVector.zero
-        /// Positivo, izquierda; negativo, derecha. Una lectura suelta no la cambia de lado.
-        var side: Double
         var missed = 0
     }
 
@@ -50,6 +50,7 @@ final class HandFinder {
 
     var count = 2
     private var tracks: [Track] = []
+    private var born = 0
     private var lookedAt = -10.0
     private let whole = VNDetectHumanHandPoseRequest()
     private let crops = [VNDetectHumanHandPoseRequest(), VNDetectHumanHandPoseRequest()]
@@ -91,11 +92,7 @@ final class HandFinder {
             found += (whole.results ?? []).compactMap { Self.read($0, in: Self.all) }
         }
         follow(Self.unique(found, ratio: ratio), ratio: ratio)
-        return tracks.filter { $0.missed == 0 }.map { track in
-            var hand = track.hand
-            hand.left = track.side > 0
-            return hand
-        }
+        return tracks.filter { $0.missed == 0 }.map(\.hand)
     }
 
     /// Un cuadrado de imagen con la mano en medio y sitio alrededor, hacia donde se movía.
@@ -139,10 +136,10 @@ final class HandFinder {
         for var track in tracks {
             let near = free.enumerated().min { Self.apart($0.element, track.hand, ratio: ratio) < Self.apart($1.element, track.hand, ratio: ratio) }
             if let near, Self.apart(near.element, track.hand, ratio: ratio) < 1.4 {
-                let hand = free.remove(at: near.offset)
+                var hand = free.remove(at: near.offset)
+                hand.id = track.hand.id
                 let (was, now) = (track.hand.box, hand.box)
                 track.move = CGVector(dx: (now.midX - was.midX) * 0.7, dy: (now.midY - was.midY) * 0.7)
-                track.side = max(-8, min(8, track.side + (hand.left ? 1 : -1)))
                 track.hand = hand
                 track.missed = 0
                 next.append(track)
@@ -152,13 +149,10 @@ final class HandFinder {
                 next.append(track)
             }
         }
-        for hand in free where next.count < count {
-            next.append(Track(hand: hand, side: hand.left ? 2 : -2))
-        }
-        // Dos izquierdas no hay: cede la que menos claro lo tiene.
-        if next.count == 2, (next[0].side > 0) == (next[1].side > 0) {
-            let weak = abs(next[0].side) < abs(next[1].side) ? 0 : 1
-            next[weak].side = next[weak].side > 0 ? -1 : 1
+        for var hand in free where next.count < count {
+            born += 1
+            hand.id = born
+            next.append(Track(hand: hand))
         }
         tracks = next
     }
@@ -168,7 +162,7 @@ final class HandFinder {
         let english = Locale(identifier: "en_US_POSIX")
         return hands.map { hand in
             let points = hand.points.map { String(format: "%.4f,%.4f,%.2f", locale: english, $0.x, $0.y, $0.sure) }.joined(separator: ",")
-            return "{\"s\":\"\(hand.left ? "l" : "r")\",\"c\":\(String(format: "%.2f", locale: english, hand.confidence)),\"p\":[\(points)]}"
+            return "{\"id\":\(hand.id),\"s\":\"\(hand.left ? "l" : "r")\",\"c\":\(String(format: "%.2f", locale: english, hand.confidence)),\"p\":[\(points)]}"
         }.joined(separator: ",")
     }
 }

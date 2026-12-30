@@ -15,6 +15,7 @@ final class Rehearsal {
 
     init(folder: URL, under web: UIView, camera: CameraController, ear: Ear) {
         self.camera = camera
+        ear.testFile = ProcessInfo.processInfo.environment["PRIME_VOZ"].map { URL(fileURLWithPath: $0) }
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jpg" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         shown = files.compactMap { UIImage(contentsOfFile: $0.path)?.cgImage }
         pictures = shown.compactMap(Self.buffer)
