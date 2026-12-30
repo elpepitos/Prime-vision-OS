@@ -27,6 +27,7 @@ jobs:
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/PrimeVision.app Payload/
           zip -qry PrimeVision.ipa Payload
           ls -la PrimeVision.ipa Payload/PrimeVision.app | tee salida/ipa.txt
+          mkdir -p /tmp/entrega && cp PrimeVision.ipa project.yml NOTAS.md /tmp/entrega/
           plutil -p Payload/PrimeVision.app/Info.plist >> salida/ipa.txt
       - name: Manos con el reconocedor de Apple
         if: always()
@@ -48,6 +49,16 @@ jobs:
           git checkout -q --orphan iphone-registro && git rm -rfq --cached . && git clean -fdxq
           cp -R /tmp/salida/. .
           git add -A && git commit -qm "Registro de $GITHUB_SHA" && git push -qf origin iphone-registro
+      - name: Entregar la app
+        if: success() && contains(github.event.head_commit.message, '[entrega]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/.*MARKETING_VERSION: *"\{0,1\}\([0-9.]*\).*/\1/p' /tmp/entrega/project.yml | head -1)
+          cd /tmp/entrega && shasum -a 256 PrimeVision.ipa
+          gh release view "iphone-$VERSION" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            && gh release upload "iphone-$VERSION" PrimeVision.ipa --clobber -R "$GITHUB_REPOSITORY" \
+            || gh release create "iphone-$VERSION" PrimeVision.ipa -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Prime Vision para iPhone $VERSION" --notes-file NOTAS.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:

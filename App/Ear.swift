@@ -30,6 +30,8 @@ final class Ear: NSObject {
     private var startedAt = 0.0
     private var firstAt = 0.0
     private var failures: [Double] = []
+    /// El modelo del teléfono no está bajado: se usa el de los servidores de Apple.
+    private var remote = false
     private var reopened = 0
     private var levelSentAt = 0.0
 
@@ -38,6 +40,9 @@ final class Ear: NSObject {
     private var level: Float = -100
     private var loudAt = 0.0
     private var floorDb: Float = -60
+    /// El último sonido, por si el reconocedor se estaba reiniciando justo al empezar una frase.
+    private var recent: [(at: Double, buffer: AVAudioPCMBuffer)] = []
+    private static let memory = 1.5
 
     /// Palabras que un reconocedor corriente no espera. Con esto acierta con el nombre.
     private static let hints = [
@@ -65,7 +70,7 @@ final class Ear: NSObject {
     }
 
     var status: Payload {
-        ["open": wanted, "running": playback != nil || engine.isRunning, "reopened": reopened, "onDevice": recognizer?.supportsOnDeviceRecognition ?? false, "locale": recognizer?.locale.identifier ?? "", "level": Double(lock.withLock { level })]
+        ["open": wanted, "running": playback != nil || engine.isRunning, "reopened": reopened, "onDevice": (recognizer?.supportsOnDeviceRecognition ?? false) && !remote, "locale": recognizer?.locale.identifier ?? "", "level": Double(lock.withLock { level })]
     }
 
     // MARK: - Órdenes
@@ -193,7 +198,18 @@ final class Ear: NSObject {
     private func take(_ buffer: AVAudioPCMBuffer) {
         measure(buffer)
         // Esto llega por el hilo del sonido, y la petición se cambia en el principal.
-        lock.withLock { request }?.append(buffer)
+        lock.withLock {
+            request?.append(buffer)
+            if let copy = Self.copy(buffer) { recent.append((now, copy)) }
+            recent.removeAll { now - $0.at > Self.memory }
+        }
+    }
+
+    private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard let from = buffer.floatChannelData, let made = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength), let to = made.floatChannelData else { return nil }
+        made.frameLength = buffer.frameLength
+        for channel in 0..<Int(buffer.format.channelCount) { memcpy(to[channel], from[channel], Int(buffer.frameLength) * buffer.stride * MemoryLayout<Float>.size) }
+        return made
     }
 
     private func measure(_ buffer: AVAudioPCMBuffer) {
@@ -212,7 +228,8 @@ final class Ear: NSObject {
 
     // MARK: - Reconocedor
 
-    private func begin() {
+    /// - Parameter resume: sigue donde estaba, sin perder lo que sonó mientras tanto.
+    private func begin(resume: Bool = false) {
         guard wanted, let recognizer else { return }
         drop()
         overlapped = hushed
@@ -220,13 +237,16 @@ final class Ear: NSObject {
         let mine = turn
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition && !remote
         request.contextualStrings = Self.hints
         request.taskHint = .confirmation
         request.addsPunctuation = false
-        lock.withLock { self.request = request }
+        lock.withLock {
+            if resume { recent.forEach { request.append($0.buffer) } } else { recent = [] }
+            self.request = request
+        }
         startedAt = now
-        note("escucha")
+        note(resume ? "sigue" : "escucha")
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async { self?.receive(result, error, mine) }
         }
@@ -279,23 +299,28 @@ final class Ear: NSObject {
             finish()
             return
         }
-        // 1110 es «nadie ha dicho nada»: no es un fallo.
-        if error.code != 1110 {
+        var wait = 0.03
+        if error.domain == "kLSRErrorDomain", !remote {
+            remote = true
+        } else if !Self.harmless.contains(error.code) || now - startedAt < 0.5 {
             failures = failures.filter { now - $0 < 20 } + [now]
-            if failures.count > 6 {
-                wanted = false
+            wait = 0.25 * Double(failures.count)
+            if failures.count > 6 || error.code == 201 {
                 stop()
-                onEvent?(["type": "lost", "message": "El reconocedor de Apple falla: \(error.localizedDescription) (\(error.domain) \(error.code))"])
+                onEvent?(["type": "lost", "message": error.code == 201 ? "Activa el Dictado: Ajustes del iPhone, General, Teclado" : "El reconocedor de Apple falla: \(error.localizedDescription) (\(error.domain) \(error.code))"])
                 return
             }
         }
         turn += 1
-        let wait = error.code == 1110 ? 0.05 : 0.4 * Double(failures.count)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self, self.wanted, self.turn == mine + 1 else { return }
-            self.begin()
+            self.begin(resume: true)
         }
     }
+
+    /// «Nadie ha dicho nada», «prueba otra vez» y «la has cancelado tú»: pasan cada pocos
+    /// segundos en una habitación callada y no son averías.
+    private static let harmless: Set<Int> = [203, 209, 216, 301, 1101, 1107, 1110]
 
     /// La frase está completa: se entrega y se empieza otra enseguida.
     private func finish() {
