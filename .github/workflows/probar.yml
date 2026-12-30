@@ -1,15 +1,55 @@
-name: Comprobar el Mac
+name: App de iPhone
 on:
   push:
     branches: [iphone]
+permissions:
+  contents: write
+concurrency:
+  group: iphone
+  cancel-in-progress: true
 jobs:
-  mac:
+  fabricar:
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
-      - run: |
-          sw_vers
-          xcodebuild -version
-          ls /Applications | grep -i xcode
-          xcrun simctl list devices available | grep -i "iphone" | head -20
-          which xcodegen || true
+      - uses: actions/checkout@v4
+      - name: Proyecto
+        run: |
+          mkdir -p salida
+          brew install xcodegen > /dev/null 2>&1
+          xcodegen generate
+          xcodebuild -version | tee salida/xcode.txt
+      - name: App para el iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project PrimeVision.xcodeproj -scheme PrimeVision -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee salida/iphone.log | grep -E "error:|warning: .*App/|BUILD" || true
+          grep -q "BUILD SUCCEEDED" salida/iphone.log
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/PrimeVision.app Payload/
+          zip -qry PrimeVision.ipa Payload
+          ls -la PrimeVision.ipa Payload/PrimeVision.app | tee salida/ipa.txt
+          plutil -p Payload/PrimeVision.app/Info.plist >> salida/ipa.txt
+      - name: Manos con el reconocedor de Apple
+        if: always()
+        continue-on-error: true
+        run: |
+          swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandTracker.swift 2>&1 | tee salida/medir.log
+          for c in pinzas clic mirada dos; do ./medir pruebas/$c > salida/$c.jsonl 2>> salida/medir.log; done
+          wc -l salida/*.jsonl
+      - name: Ensayo en el simulador
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 18
+        run: bash pruebas/ensayo.sh
+      - name: Guardar el registro
+        if: always()
+        run: |
+          git config user.name "prime" && git config user.email "prime@users.noreply.github.com"
+          cp -R salida /tmp/salida
+          git checkout -q --orphan iphone-registro && git rm -rfq --cached . && git clean -fdxq
+          cp -R /tmp/salida/. .
+          git add -A && git commit -qm "Registro de $GITHUB_SHA" && git push -qf origin iphone-registro
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registro
+          path: /tmp/salida

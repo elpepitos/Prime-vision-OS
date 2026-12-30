@@ -1,0 +1,253 @@
+import AVFoundation
+import CoreImage
+import UIKit
+
+/// La cámara trasera, a 0,5×. La imagen va directa de la cámara a la pantalla, por debajo de la
+/// página: nadie la copia ni la dibuja a mano.
+final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    let session = AVCaptureSession()
+    let preview: AVCaptureVideoPreviewLayer
+    /// Cada imagen, con su hora. Se llama en `frames`.
+    var onFrame: ((CVPixelBuffer, CGImagePropertyOrientation, CFTimeInterval) -> Void)?
+    var onState: ((String) -> Void)?
+
+    private let queue = DispatchQueue(label: "prime.camera")
+    private let frames = DispatchQueue(label: "prime.frames", qos: .userInteractive)
+    private let output = AVCaptureVideoDataOutput()
+    private let context = CIContext(options: [.cacheIntermediates: false])
+    private var device: AVCaptureDevice?
+    private var input: AVCaptureDeviceInput?
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var watcher: NSKeyValueObservation?
+    private var angle: CGFloat = 0
+    /// Aumento de la cámara doble en el que empieza la lente principal.
+    private var wideAt: CGFloat = 2
+    private var base: CGFloat = 1
+    private var zoom: CGFloat = 1
+    private var wantsRunning = false
+    private let lock = NSLock()
+    private var latest: CVPixelBuffer?
+    private var counted = 0
+    private var countedAt = CACurrentMediaTime()
+
+    override init() {
+        preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.videoGravity = .resizeAspectFill
+        super.init()
+        // El micrófono lo lleva el oído: que la cámara no toque el sonido.
+        session.automaticallyConfiguresApplicationAudioSession = false
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(interrupted), name: AVCaptureSession.wasInterruptedNotification, object: session)
+        center.addObserver(self, selector: #selector(resumed), name: AVCaptureSession.interruptionEndedNotification, object: session)
+        center.addObserver(self, selector: #selector(failed), name: AVCaptureSession.runtimeErrorNotification, object: session)
+    }
+
+    private static func bestDevice() -> AVCaptureDevice? {
+        // La doble pasa de 0,5× a 1× sin cortar la imagen, y deja usar el flash.
+        for type in [AVCaptureDevice.DeviceType.builtInDualWideCamera, .builtInTripleCamera, .builtInUltraWideCamera, .builtInWideAngleCamera] {
+            if let found = AVCaptureDevice.default(type, for: .video, position: .back) { return found }
+        }
+        return nil
+    }
+
+    static var hasUltra: Bool {
+        [.builtInDualWideCamera, .builtInTripleCamera, .builtInUltraWideCamera].contains(bestDevice()?.deviceType)
+    }
+
+    func start(lens: String, fps: Int, answer: @escaping Answer) {
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            guard granted else {
+                answer(["ok": false, "name": "NotAllowedError", "message": "Sin permiso de cámara"])
+                return
+            }
+            self.queue.async { self.open(lens: lens, fps: fps, answer: answer) }
+        }
+    }
+
+    private func open(lens: String, fps: Int, answer: Answer) {
+        do {
+            if device == nil { try configure() }
+        } catch {
+            answer(["ok": false, "name": "NotReadableError", "message": error.localizedDescription])
+            return
+        }
+        guard let device else {
+            answer(["ok": false, "name": "NotFoundError", "message": "No hay cámara trasera"])
+            return
+        }
+        base = lens == "wide" ? wideAt : 1
+        zoom = 1
+        apply { $0.videoZoomFactor = self.limited(self.base) }
+        let real = setFps(fps)
+        wantsRunning = true
+        if !session.isRunning { session.startRunning() }
+        guard session.isRunning else {
+            answer(["ok": false, "name": "NotReadableError", "message": "La cámara la está usando otra app"])
+            return
+        }
+        let fov = Double(device.isGeometricDistortionCorrectionEnabled ? device.activeFormat.geometricDistortionCorrectedVideoFieldOfView : device.activeFormat.videoFieldOfView)
+        let half = tan(fov / 2 * .pi / 180)
+        answer([
+            "ok": true, "lens": lens, "fps": real, "torch": device.hasTorch,
+            "maxZoom": Double(min(8, device.activeFormat.videoMaxZoomFactor / base)),
+            "fov": ["ultra": fov, "wide": 2 * atan(half / Double(wideAt)) * 180 / .pi],
+        ])
+    }
+
+    private func configure() throws {
+        guard let found = Self.bestDevice() else { return }
+        let input = try AVCaptureDeviceInput(device: found)
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
+        guard session.canAddInput(input) else { throw NSError(domain: "prime", code: 1, userInfo: [NSLocalizedDescriptionKey: "La cámara no se deja abrir"]) }
+        session.addInput(input)
+        output.alwaysDiscardsLateVideoFrames = true
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
+        output.setSampleBufferDelegate(self, queue: frames)
+        if session.canAddOutput(output) { session.addOutput(output) }
+        // La estabilización retrasa la imagen, y en un visor el retraso marea.
+        for connection in [output.connection(with: .video), preview.connection].compactMap({ $0 }) where connection.isVideoStabilizationSupported {
+            connection.preferredVideoStabilizationMode = .off
+        }
+        device = found
+        self.input = input
+        wideAt = CGFloat(found.virtualDeviceSwitchOverVideoZoomFactors.first?.doubleValue ?? 1)
+        DispatchQueue.main.async { self.followRotation(of: found) }
+    }
+
+    private func followRotation(of device: AVCaptureDevice) {
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+        rotation = coordinator
+        watcher = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] coordinator, _ in
+            let angle = coordinator.videoRotationAngleForHorizonLevelPreview
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.angle = angle
+                if let connection = self.preview.connection, connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+            }
+        }
+    }
+
+    private func apply(_ change: (AVCaptureDevice) -> Void) {
+        guard let device, (try? device.lockForConfiguration()) != nil else { return }
+        change(device)
+        device.unlockForConfiguration()
+    }
+
+    private func limited(_ factor: CGFloat) -> CGFloat {
+        guard let device else { return factor }
+        return min(max(factor, device.minAvailableVideoZoomFactor), min(16, device.maxAvailableVideoZoomFactor))
+    }
+
+    @discardableResult
+    private func setFps(_ fps: Int) -> Int {
+        guard let device else { return fps }
+        let top = device.activeFormat.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 30
+        let real = min(Double(fps), top)
+        apply {
+            $0.activeVideoMinFrameDuration = CMTime(value: 1, timescale: CMTimeScale(real))
+            $0.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: CMTimeScale(real))
+        }
+        return Int(real)
+    }
+
+    func setFps(_ fps: Int, answer: @escaping Answer) {
+        queue.async { answer(["fps": self.setFps(fps)]) }
+    }
+
+    func setZoom(_ value: Double) {
+        queue.async {
+            self.zoom = CGFloat(value)
+            self.apply { $0.ramp(toVideoZoomFactor: self.limited(self.base * self.zoom), withRate: 12) }
+        }
+    }
+
+    /// Contesta lo que hay de verdad, no lo que se pidió.
+    func setTorch(_ on: Bool, answer: @escaping Answer) {
+        queue.async {
+            guard let device = self.device, device.hasTorch, device.isTorchAvailable || !on else {
+                answer(["on": false])
+                return
+            }
+            self.apply { device in
+                // A tope calienta mucho y no alumbra el doble.
+                if on { try? device.setTorchModeOn(level: 0.7) } else { device.torchMode = .off }
+            }
+            self.queue.asyncAfter(deadline: .now() + 0.12) { answer(["on": device.isTorchActive]) }
+        }
+    }
+
+    func stop() {
+        queue.async {
+            self.wantsRunning = false
+            self.apply { if $0.hasTorch { $0.torchMode = .off } }
+            if self.session.isRunning { self.session.stopRunning() }
+            self.lock.withLock { self.latest = nil }
+        }
+    }
+
+    /// Imágenes por segundo desde la última vez que se preguntó.
+    func measuredFps() -> Double {
+        let now = CACurrentMediaTime()
+        return lock.withLock {
+            let fps = Double(counted) / max(0.001, now - countedAt)
+            counted = 0
+            countedAt = now
+            return fps
+        }
+    }
+
+    /// La imagen de ahora mismo, en pequeño, para quien necesite mirarla.
+    func snapshot(width: Int, answer: @escaping Answer) {
+        frames.async {
+            guard let buffer = self.lock.withLock({ self.latest }) else {
+                answer([:])
+                return
+            }
+            let image = CIImage(cvPixelBuffer: buffer).oriented(self.orientation)
+            let scale = CGFloat(width) / image.extent.width
+            let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let jpeg = self.context.jpegRepresentation(of: small, colorSpace: space, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.7]) else {
+                answer([:])
+                return
+            }
+            answer(["jpeg": jpeg.base64EncodedString()])
+        }
+    }
+
+    private var orientation: CGImagePropertyOrientation {
+        switch Int(angle) {
+        case 90: return .right
+        case 180: return .down
+        case 270: return .left
+        default: return .up
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        feed(buffer, orientation: orientation, at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds)
+    }
+
+    func feed(_ buffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, at time: CFTimeInterval) {
+        lock.withLock {
+            latest = buffer
+            counted += 1
+        }
+        onFrame?(buffer, orientation, time)
+    }
+
+    @objc private func interrupted() { onState?("interrupted") }
+
+    @objc private func resumed() { onState?("resumed") }
+
+    @objc private func failed(_ note: Notification) {
+        queue.async {
+            guard self.wantsRunning else { return }
+            self.session.startRunning()
+            self.onState?(self.session.isRunning ? "resumed" : "ended")
+        }
+    }
+}

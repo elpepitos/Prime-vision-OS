@@ -1,0 +1,14 @@
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (check, ms) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await check()) return true; } catch {} await wait(100); } return false; };
+const out = { ua: navigator.userAgent, native: Boolean(window.__primeInfo), info: window.__primeInfo };
+out.ready = await until(() => document.documentElement.classList.contains('is-ready'), 40000);
+pvos.settings.set('bootSequence', false); pvos.settings.set('startupVoice', false); pvos.settings.set('ear', false); pvos.settings.set('lastMode', 'spatial');
+document.querySelector('.power').click();
+out.live = await until(() => pvos.camera.state === 'live', 15000);
+out.hands = await until(() => pvos.store.get().hands.status === 'ready', 15000);
+out.seen = await until(() => pvos.store.get().hands.present, 20000);
+await wait(12000);
+const s = pvos.status();
+out.status = { camera: s.camera, fps: s.fps, hands: s.hands, heat: s.heat, native: s.native, battery: s.battery };
+out.log = pvos.log.entries().map((e) => `${e.level} ${e.area} ${e.message} ${e.detail ?? ''}`);
+return out;

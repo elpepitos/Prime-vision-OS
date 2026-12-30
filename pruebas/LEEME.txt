@@ -1,0 +1,4 @@
+Imágenes para probar la app sin iPhone. En el simulador no hay cámara.
+Las manos de pinzas, clic y dos proceden de hand-pose-detection/test_data, del repositorio
+tensorflow/tfjs-models, licencia Apache 2.0; se recortaron y se colocaron sobre una habitación dibujada.
+Las de mirada son los modelos de @webxr-input-profiles/assets (MIT), dibujados con three.js.
