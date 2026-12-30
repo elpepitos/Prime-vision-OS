@@ -8,13 +8,21 @@ out.live = await until(() => pvos.camera.state === 'live', 15000);
 const events = [];
 addEventListener('message', (e) => { if (/youtube/.test(e.origin)) { try { const d = JSON.parse(e.data); if (d.event !== 'infoDelivery' || d.info?.playerState !== undefined || d.info?.currentTime > 0) events.push([Math.round(performance.now()), d.event, d.info?.playerState ?? null, d.info?.currentTime ?? null, d.event === 'onError' ? d.info : null]); } catch {} } });
 out.ajustes = { songs: pvos.settings.get('songsAllowed'), youtube: pvos.settings.get('youtubeAllowed') };
-out.orden = await pvos.tools.execute('cantani.play', { song: 'Bohemian Rhapsody Queen' }, { source: 'voice' }).catch((e) => String(e));
-await wait(1000);
+out.version = pvos.status().version ?? document.querySelector('.version')?.textContent ?? null; out.direccion = location.href;
+const track = () => { const s = pvos.status().media; return s && { status: s.status, muted: s.muted, error: s.error, posicion: Math.round(pvos.cantani.state.position ?? -1), linea: document.querySelectorAll('.lyric.is-active').length }; };
+out.canciones = [];
+for (const song of ['Bohemian Rhapsody Queen', 'Blinding Lights The Weeknd', 'Danza Kuduro Don Omar']) {
+  const orden = await pvos.tools.execute('cantani.play', { song }, { source: 'voice' }).catch((e) => String(e));
+  await wait(4000); const a = track(); await wait(5000);
+  out.canciones.push({ song, orden: orden.value ?? orden, a, b: track() });
+}
+// Uno que su dueño deja ver en cualquier parte: dice si el teléfono deja sonar sin tocar.
+const { createPlayer } = await import(new URL('src/apps/media/players.js', document.baseURI).href);
+const libre = createPlayer('youtube'); document.body.append(libre.element);
+libre.load({ kind: 'video', id: 'aqz-KE-bpKQ' });
+out.libre = { orden: await libre.play({ silently: false }) }; const t0 = libre.state.time; await wait(6000);
+Object.assign(out.libre, { status: libre.state.status, muted: libre.state.muted, avanza: libre.state.time - t0, error: libre.state.error }); libre.destroy();
 out.pantalla = { angulo: screen.orientation?.angle, tipo: screen.orientation?.type, vieja: window.orientation, nativa: pvos.status().native?.screen, muesca: getComputedStyle(document.documentElement).getPropertyValue('--safe-l') };
-const track = () => { const s = pvos.status().media; return s && { status: s.status, muted: s.muted, error: s.error, posicion: pvos.cantani.state.position }; };
-out.pasa = []; for (let i = 0; i < 12; i += 1) { out.pasa.push(track()); await wait(2500); }
-await pvos.tools.execute('media.control', { action: 'pause' }).catch(() => {}); await wait(1500); out.pausa = track();
-await pvos.tools.execute('media.control', { action: 'play' }).catch(() => {}); await wait(3000); out.sigue = track();
 out.letra = [...document.querySelectorAll('.lyric, .lyrics *')].length; out.cantani = pvos.cantani?.state ?? null;
 out.frames = [...document.querySelectorAll('iframe')].map((f) => ({ src: f.src.slice(0, 120), allow: f.allow }));
 out.events = events.slice(0, 60);
