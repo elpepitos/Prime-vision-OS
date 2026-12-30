@@ -106,7 +106,7 @@ export function createNativeCamera(native, { scope = globalThis, makeCanvas = ()
       muted: false,
       readyState: 'live',
       getSettings: () => ({ ...SIZE, ...now }),
-      getCapabilities: () => ({ zoom: { min: 1, max: answer.maxZoom ?? 6 }, torch: Boolean(answer.torch) }),
+      getCapabilities: () => ({ zoom: { min: 1, max: answer.maxZoom ?? 6 }, torch: Boolean(answer.torch), torchAnyLens: true }),
       getConstraints: () => ({}),
       async applyConstraints({ frameRate, advanced = [] } = {}) {
         const fps = Number(frameRate?.ideal ?? frameRate?.max ?? frameRate);

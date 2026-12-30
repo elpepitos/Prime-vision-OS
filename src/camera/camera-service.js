@@ -237,7 +237,7 @@ export class CameraService extends Emitter {
   }
 
   /**
-   * Enciende o apaga el flash. En iPhone lo maneja la cámara principal: con la 0,5×
+   * Enciende o apaga el flash. En Safari lo maneja la cámara principal: con la 0,5×
    * abierta, encenderlo congela la imagen. Se pasa primero a la 1× y, al apagarlo, se
    * vuelve a la que había.
    * @returns {Promise<{ on: boolean, lensChanged: boolean, sure: boolean }>} `sure` es
@@ -252,7 +252,8 @@ export class CameraService extends Emitter {
     let result = null;
     if (on) {
       const before = this.#lens;
-      const main = before === 'wide' ? null : pickCamera(this.#cameras, 'wide');
+      // En la app de iPhone el flash enciende con cualquier lente: no hay que mover la imagen.
+      const main = before === 'wide' || this.#track?.getCapabilities?.().torchAnyLens ? null : pickCamera(this.#cameras, 'wide');
       if (main && main.lens !== before && main.deviceId !== this.#track?.getSettings?.().deviceId) {
         lensChanged = await this.switchCamera('wide');
         if (lensChanged) {

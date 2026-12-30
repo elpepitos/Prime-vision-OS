@@ -24,6 +24,7 @@ import { HandController } from './vision/hands/hand-controller.js';
 import { createFrameReader } from './vision/hands/hand-follow.js';
 import { HandPace } from './vision/hands/hand-pace.js';
 import { HandTracker } from './vision/hands/hand-tracker.js';
+import { APPLE_PROFILE, DEFAULT_PROFILE } from './vision/hands/pinch-detector.js';
 import { InferenceScheduler } from './vision/inference-scheduler.js';
 import { ModuleRack } from './assistant/contracts.js';
 import { Orchestrator } from './assistant/orchestrator.js';
@@ -85,6 +86,7 @@ import { registerServiceWorker } from './pwa.js';
 import { connectNative, nativeBattery } from './native/shell.js';
 import { createNativeCamera } from './native/native-camera.js';
 import { NativeHandTracker } from './native/native-hands.js';
+import { createNativeSpeaker, createNativeSpeech } from './native/native-voice.js';
 import { createNativeEar } from './native/native-ear.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,6 +112,8 @@ function boot() {
   const root = document.documentElement;
   /** La app de iPhone que nos lleva dentro, o null en un navegador. */
   const native = connectNative();
+  // Cada reconocedor marca las yemas a su manera. Lo que mida la calibración manda sobre esto.
+  const factoryPinch = native ? APPLE_PROFILE : DEFAULT_PROFILE;
   const nativeCamera = native && createNativeCamera(native);
   if (native) {
     root.classList.add('is-native');
@@ -226,12 +230,14 @@ function boot() {
   const toastHost = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
   const toast = createToasts(toastHost);
   const ownVoice = () => settings.get('voiceName') === 'jarvis';
-  const phoneVoice = createStartupVoice({
+  const phoneOptions = {
     preferred: () => (ownVoice() ? '' : settings.get('voiceName')),
     onError: (reason) => log.warn('voz', 'No se pudo reproducir la voz', reason),
-  });
+  };
+  const phoneVoice = native ? createNativeSpeech({ native, ...phoneOptions }) : createStartupVoice(phoneOptions);
   const startupVoice = createClipVoice({
     phone: phoneVoice,
+    speaker: native ? createNativeSpeaker(native) : null,
     enabled: ownVoice,
     // Mientras habla no se escucha a sí mismo.
     onSpeaking: (on) => ear.hush(on),
@@ -278,10 +284,6 @@ function boot() {
     if (change.to > change.from && change.to === 2) announce('El teléfono se está calentando. Bajo el ritmo para que aguante', { speech: L.powerOn[1] });
     if (change.to === 3) toast('Está muy caliente. Quítale la funda o déjalo descansar unos minutos', { duration: 9000 });
   });
-  // Con otra app sonando de fondo, JARVIS habla por encima en vez de cortarla.
-  const mixAudio = (other) => { if (native && navigator.audioSession) navigator.audioSession.type = other ? 'ambient' : 'auto'; };
-  mixAudio(native?.info.otherAudio);
-  native?.on('audio', ({ other }) => mixAudio(other));
   /** iOS dibuja a la mitad en modo de bajo consumo: es lo único que deja ver de la batería. */
   let lowPower = false;
   /** Toda orden de botones y teclado pasa por el registro de herramientas. */
@@ -507,8 +509,8 @@ function boot() {
       reach: get('handReach'),
       steadiness: get('steadiness'),
       profile: {
-        close: get('pinchClose') * sensitivity,
-        open: get('pinchOpen') * sensitivity,
+        close: (get('calibrated') ? get('pinchClose') : factoryPinch.close) * sensitivity,
+        open: (get('calibrated') ? get('pinchOpen') : factoryPinch.open) * sensitivity,
         mix: get('pinchMix'),
         slack: get('pinchSlack'),
         aimMs: get('pinchAimMs'),
@@ -1197,6 +1199,7 @@ function boot() {
     earTimer = setTimeout(() => markEar(false), EAR_OK_MS);
     patchEar({ state: 'ready', progress: 1 });
     voice.start('wake');
+    if (ear.stats.inPhone === false) toast('Tu idioma no está bajado en el iPhone: lo que dices lo entienden los servidores de Apple. Para que no salga, activa Ajustes, General, Teclado, Dictado', { duration: 12_000 });
     if (fresh || !settings.get('earLearned')) {
       settings.set('earLearned', true);
       announce('Ya te oigo. Di «Jarvis» y lo que quieras', { speech: pick(L.earReady) });
@@ -1590,7 +1593,7 @@ function boot() {
   }
   const start = createStartScreen({
     standalone: capabilities.standalone,
-    ear: ear.supported ? { on: () => settings.get('ear'), set: (value) => settings.set('ear', value), stored: native ? async () => true : earIsStored } : null,
+    ear: ear.supported ? { on: () => settings.get('ear'), set: (value) => settings.set('ear', value), stored: native ? async () => true : earIsStored, ...(native ? { note: 'El micrófono queda abierto y te entiende el reconocedor de Apple, dentro del teléfono si tu idioma está bajado.' } : {}) } : null,
     appleMobile: isAppleMobile(),
     animate: () => settings.get('bootSequence'),
     onStart: () => enter(true),

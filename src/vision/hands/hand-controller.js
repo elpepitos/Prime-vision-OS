@@ -1,5 +1,5 @@
 import { GestureHold } from './gesture-hold.js';
-import { facing, handPose, handSize, isApart, isFist, knuckles, palmLength, pinchRatio } from './hand-features.js';
+import { facing, flatPose, handPose, handSize, isApart, isFist, isFlatFist, knuckles, palmLength, pinchRatio } from './hand-features.js';
 import { HandRoster } from './hand-roster.js';
 import { DEFAULT_PROFILE, PinchDetector } from './pinch-detector.js';
 import { PointerFilter } from './pointer-filter.js';
@@ -252,7 +252,7 @@ export class HandController {
   /** ¿Puede ser una pinza? Ni un puño, ni una mano girando, ni una recién aparecida. */
   #mayPinch(track, t) {
     track.reads = (track.reads ?? 0) + 1;
-    if (!track.world) return track.reads >= SETTLED;
+    if (!track.world) return track.reads >= SETTLED && !isFlatFist(track.points);
     const now = facing(track.world);
     // Contra la de hace un momento, no contra la anterior: entre dos lecturas seguidas el
     // temblor del modelo parecería un giro.
@@ -276,7 +276,7 @@ export class HandController {
     }
     if (track.lost) return { track, detector, change: this.#options.pinch ? detector.confirmByLoss() : null, ratio: track.ratio ?? null, pose: track.pose ?? 'other' };
     track.ratio = pinchRatio(track.points, track.world, this.#options.profile.mix);
-    track.pose = handPose(track.world);
+    track.pose = track.world ? handPose(track.world) : flatPose(track.points);
     const change = this.#options.pinch ? detector.update(track.ratio, t, this.#mayPinch(track, t), Boolean(this.#grab?.dragging)) : null;
     return { track, detector, change, ratio: track.ratio, pose: track.pose };
   }

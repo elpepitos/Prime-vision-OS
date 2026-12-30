@@ -69,11 +69,11 @@ export class NativeHandTracker {
     const seen = w ? visibleSource(w, h, view.width, view.height, view.zoom) : null;
     if (!seen) return null;
     const kept = new Map();
-    const hands = reading.hands.map(({ s, c, p }) => {
+    const hands = reading.hands.map(({ id, s, c, p }) => {
       const raw = Array.from({ length: 21 }, (_, i) => ({ x: p[i * 3], y: p[i * 3 + 1], c: p[i * 3 + 2] }));
       const side = s === 'l' ? 'left' : 'right';
-      const points = fillHidden(raw, this.#before.get(side) ?? null);
-      kept.set(side, points);
+      const points = fillHidden(raw, this.#before.get(id) ?? null);
+      kept.set(id, points);
       return { side, score: c, world: null, points: points.map((point) => ({ x: (point.x * w - seen.sx) / seen.sw, y: (point.y * h - seen.sy) / seen.sh, z: 0 })) };
     });
     this.#before = kept;

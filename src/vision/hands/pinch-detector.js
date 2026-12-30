@@ -23,6 +23,12 @@ export const DEFAULT_PROFILE = Object.freeze({
   aimMs: 170,
 });
 
+/**
+ * Lo mismo para los puntos que da el iPhone, que marca las yemas algo más separadas: dedos
+ * juntos, de 0,02 a 0,35 palmas; abiertos o en reposo, de 0,60 para arriba.
+ */
+export const APPLE_PROFILE = Object.freeze({ ...DEFAULT_PROFILE, close: 0.44, open: 0.55 });
+
 /** Lo más que se tarda en ir de un umbral al otro queriendo pellizcar. Una mano que se relaja va más despacio. */
 const CLOSING_MS = 600;
 

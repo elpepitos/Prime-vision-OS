@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = 'a42a3ed0ec73';
+const VERSION = 'ebcf2eeae3fb';
 const FILES = [
   './',
   './css/base.css',
@@ -112,6 +112,7 @@ const FILES = [
   './src/native/native-camera.js',
   './src/native/native-ear.js',
   './src/native/native-hands.js',
+  './src/native/native-voice.js',
   './src/native/shell.js',
   './src/pwa.js',
   './src/sensors/battery.js',

@@ -128,8 +128,9 @@ async function fetchPack(pack, onPart) {
  * @param phone la voz del teléfono: respaldo y rodeo de iOS
  * @param enabled () => boolean, si la persona quiere esta voz
  * @param onSpeaking (habla) => void al empezar y al acabar del todo
+ * @param speaker en la app de iPhone, quien hace sonar las grabaciones en lugar de la página
  */
-export function createClipVoice({ phone, enabled = () => true, makeAudio = () => new Audio(), load = fetchPack, onError = () => {}, onSpeaking = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export function createClipVoice({ phone, speaker = null, enabled = () => true, makeAudio = () => new Audio(), load = fetchPack, onError = () => {}, onSpeaking = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let audio = null;
   let clipsPack = createPack();
   let loading = null;
@@ -180,15 +181,35 @@ export function createClipVoice({ phone, enabled = () => true, makeAudio = () =>
 
   /** Dentro de un toque real: sin esto, iOS no deja sonar nada después. */
   function unlock() {
-    if (!enabled()) return;
+    if (!enabled() || speaker) return;
     const element = player();
     const url = URL.createObjectURL(new Blob([silence()], { type: 'audio/wav' }));
     element.src = url;
     Promise.resolve(element.play()).catch(() => {}).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
   }
 
+  function playOutside(text, token) {
+    const sound = speaker.play(clipsPack.get(text));
+    return new Promise((resolve) => {
+      let timer = null;
+      const finish = (outcome) => {
+        clearTimeout(timer);
+        if (stopNow === stop) stopNow = null;
+        resolve(token === turn ? outcome : 'cancelled');
+      };
+      const stop = () => {
+        sound.stop();
+        finish('cancelled');
+      };
+      stopNow = stop;
+      timer = setTimeout(() => finish('ended'), CLIP_LIMIT_MS);
+      sound.done.then(finish);
+    });
+  }
+
   /** @returns {Promise<"ended"|"error"|"cancelled">} */
   function play(text, token) {
+    if (speaker) return playOutside(text, token);
     const url = clipUrl(text);
     const element = player();
     return new Promise((resolve) => {
@@ -254,6 +275,10 @@ export function createClipVoice({ phone, enabled = () => true, makeAudio = () =>
   /** El acorde de encendido va por su cuenta, para que la voz entre por encima. */
   function chime() {
     if (!enabled() || !clipsPack.has(CHIME)) return false;
+    if (speaker) {
+      speaker.play(clipsPack.get(CHIME));
+      return true;
+    }
     const url = clipUrl(CHIME);
     const element = makeAudio();
     element.src = url;
