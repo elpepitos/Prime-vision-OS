@@ -22,6 +22,15 @@ export const norm = (text) => String(text ?? '').toLowerCase().normalize('NFD').
 export const leadArtist = (artist) => String(artist ?? '').split(/\s*(?:,|&|;|\/(?=\s)|\bfeat\b\.?|\bft\b\.?|\bfeaturing\b|\sx\s|\scon\s)\s*/i)[0].trim() || String(artist ?? '').trim();
 /** Sin los añadidos que cada catálogo escribe a su manera. */
 export const plainTitle = (title) => String(title ?? '').replace(/\s*[([][^)\]]*\b(?:feat|ft|with|con|remaster(?:ed)?|remasterizado|official|oficial|explicit|album version)\b[^)\]]*[)\]]/gi, '').replace(/\s+-\s+(?:\d{4}\s+)?remaster(?:ed)?.*$/i, '').trim();
+/** «In The End - Linkin Park», de Linkin Park: hay quien mete el artista en el título. */
+export function ownTitle(title, artist) {
+  const clean = plainTitle(title).replace(/\s+/g, ' ');
+  const parts = clean.split(/\s+[-–—|]\s+/);
+  if (parts.length < 2) return clean;
+  const names = [norm(artist), norm(leadArtist(artist))];
+  const rest = parts.filter((part) => !names.includes(norm(part)));
+  return rest.length && rest.length < parts.length ? rest.join(' - ') : clean;
+}
 const ODD = /\b(?:live|en vivo|en directo|remix|rmx|karaoke|cover|instrumental|acoustic|ac[uú]stic[oa]|slowed|sped up|nightcore|demo|version|versi[oó]n|edit|mix|8d)\b/i;
 
 /** «propuesta de amor de Fulano» → las maneras de partirlo, de la más probable a la menos. */
@@ -38,8 +47,8 @@ export function rank(records, asked) {
   const wanted = new Set(norm(asked).split(' ').filter((word) => word.length > 1 && !['de', 'del', 'la', 'el', 'los', 'las', 'por', 'by', 'the'].includes(word)));
   const groups = new Map();
   records.forEach((record, order) => {
-    const title = plainTitle(record.trackName);
     const artist = String(record.artistName ?? '').trim();
+    const title = ownTitle(record.trackName, artist);
     if (!title || !artist) return;
     const key = `${norm(leadArtist(artist))}|${norm(title)}`;
     const group = groups.get(key) ?? { title, artist, count: 0, order, lengths: new Map() };
