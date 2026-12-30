@@ -171,6 +171,17 @@ textarea {
   pointer-events: none;
 }
 
+/* Dentro de la app de iPhone la cámara la pinta el teléfono, debajo de la página. */
+.is-native,
+.is-native body,
+.is-native.is-live .stage {
+  background: transparent;
+}
+
+.is-native .camera {
+  display: none;
+}
+
 /* La habitación baja un poco de luz cuando hay algo que leer delante. */
 .shade {
   background: radial-gradient(90% 100% at 50% 50%, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.12));

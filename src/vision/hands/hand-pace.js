@@ -37,10 +37,16 @@ export class HandPace {
   #scale = 1;
   #full = false;
   #slowEngine = false;
+  #free = false;
+
+  /** Las lee el chip del teléfono: cuestan casi nada y él lleva su propio ritmo. */
+  setFree(on) {
+    this.#free = on;
+  }
 
   /** Cuántas manos hay que buscar en la próxima lectura. */
   get hands() {
-    return this.#count;
+    return this.#free ? this.#wanted : this.#count;
   }
 
   setWanted(count) {
@@ -105,6 +111,7 @@ export class HandPace {
 
   /** Lecturas por segundo para ahora mismo. De paso, decide si toca buscar la otra mano. */
   rate(t) {
+    if (this.#free) return 30;
     if (this.#count === 1 && this.#wanted === 2) {
       const calm = t - this.#livelyAt > CALM_MS;
       if (!this.#busy && t - this.#probedAt > (calm ? PROBE_STILL_MS : PROBE_MS)) {

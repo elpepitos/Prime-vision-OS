@@ -87,6 +87,39 @@ export function handPose(world) {
   return 'other';
 }
 
+const FRONT = [0.55, 1];
+
+/** Estirados o recogidos, medidos sobre la imagen. Solo vale si la palma o el dorso miran a la cámara. */
+function flatFingers(points) {
+  const palm = Math.max(1e-6, flat(points[0], points[9]));
+  const width = flat(points[5], points[17]) / palm;
+  if (width < FRONT[0] || width > FRONT[1]) return null;
+  const reach = FINGERS.map(([tip, base]) => flat(points[tip], points[0]) / Math.max(1e-6, flat(points[base], points[0])));
+  return { reach, thumbOut: flat(points[4], points[17]) / palm, curl: flat(points[8], points[5]) / palm };
+}
+
+/**
+ * La postura sin profundidad: el reconocedor del iPhone da puntos planos. En la imagen el
+ * pulgar se ve más cerca del meñique de lo que está (0,60 en palmas abiertas; 0,46 como mucho
+ * con el pulgar metido).
+ */
+export function flatPose(points) {
+  const hand = flatFingers(points);
+  if (!hand) return 'other';
+  const [index, middle, ring, little] = hand.reach;
+  if (index > 1.5 && middle > 1.5 && ring > 1.45 && little > 1.4 && hand.thumbOut > 0.55) return 'palm';
+  if (isFlatFist(points)) return 'fist';
+  return index > 1.4 ? 'point' : 'other';
+}
+
+/** Puño visto en la imagen. Una pinza desde la cabeza llega a 0,99 en el índice; un puño, a 0,71. */
+export function isFlatFist(points) {
+  const hand = flatFingers(points);
+  if (!hand) return false;
+  const [index, middle, ring, little] = hand.reach;
+  return index < 0.86 && middle < 1 && ring < 1 && little < 1 && hand.curl < 0.42;
+}
+
 /**
  * ¿Los dedos están separados en el espacio aunque en la imagen parezcan juntos? Pasa cuando
  * uno cruza por delante del otro y cuando la mano descansa a medio cerrar. La profundidad

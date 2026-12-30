@@ -49,7 +49,7 @@ export function createStartScreen({ standalone, appleMobile, animate = () => tru
     'div',
     { class: 'power-foot' },
     h('p', { text: 'Úsalo sentado: la imagen llega con retraso y recorta tu visión lateral. No camines, no conduzcas y no lo uses en situaciones peligrosas. Pedirá la cámara y el movimiento; nada se graba ni se envía.' }),
-    ear && h('label', { class: 'power-ear' }, listens, h('span', {}, h('strong', { text: `Oír «${BRAND.assistant}» todo el rato. ` }), 'El micrófono queda abierto y lo que dices se entiende dentro del teléfono: no sale de él.', size)),
+    ear && h('label', { class: 'power-ear' }, listens, h('span', {}, h('strong', { text: `Oír «${BRAND.assistant}» todo el rato. ` }), ear.note ?? 'El micrófono queda abierto y lo que dices se entiende dentro del teléfono: no sale de él.', size)),
     appleMobile && !standalone
       ? h('p', { class: 'start-hint' }, h('strong', { text: 'Sin la barra de Safari: ' }), 'Compartir, Añadir a pantalla de inicio, y ábrelo desde el icono.')
       : null,

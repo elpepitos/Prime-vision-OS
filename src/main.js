@@ -24,6 +24,7 @@ import { HandController } from './vision/hands/hand-controller.js';
 import { createFrameReader } from './vision/hands/hand-follow.js';
 import { HandPace } from './vision/hands/hand-pace.js';
 import { HandTracker } from './vision/hands/hand-tracker.js';
+import { APPLE_PROFILE, DEFAULT_PROFILE } from './vision/hands/pinch-detector.js';
 import { InferenceScheduler } from './vision/inference-scheduler.js';
 import { ModuleRack } from './assistant/contracts.js';
 import { Orchestrator } from './assistant/orchestrator.js';
@@ -82,6 +83,11 @@ import { createStartScreen } from './ui/start-screen.js';
 import { createToasts } from './ui/toasts.js';
 import { createMicLight, createVoiceBar, createVoiceButton, createVoiceConsent } from './ui/voice-ui.js';
 import { registerServiceWorker } from './pwa.js';
+import { connectNative, nativeBattery } from './native/shell.js';
+import { createNativeCamera } from './native/native-camera.js';
+import { NativeHandTracker } from './native/native-hands.js';
+import { createNativeSpeaker, createNativeSpeech } from './native/native-voice.js';
+import { createNativeEar } from './native/native-ear.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -104,6 +110,17 @@ function safeStorage() {
 
 function boot() {
   const root = document.documentElement;
+  /** La app de iPhone que nos lleva dentro, o null en un navegador. */
+  const native = connectNative();
+  // Cada reconocedor marca las yemas a su manera. Lo que mida la calibración manda sobre esto.
+  const factoryPinch = native ? APPLE_PROFILE : DEFAULT_PROFILE;
+  const nativeCamera = native && createNativeCamera(native);
+  if (native) {
+    root.classList.add('is-native');
+    nativeCamera.video.id = 'camera';
+    nativeCamera.video.className = 'camera';
+    $('camera').replaceWith(nativeCamera.video);
+  }
   const [stage, video, backdrop, hud, spaceLayer, ui, fixed, probe] = [
     'stage', 'camera', 'backdrop', 'hud', 'space', 'ui', 'fixed', 'safe-probe',
   ].map($);
@@ -111,15 +128,16 @@ function boot() {
   // -------------------------------------------------------------- servicios
   const log = createLogger();
   const storage = safeStorage();
-  const capabilities = detectCapabilities();
+  const capabilities = detectCapabilities(globalThis, native);
   const settings = new Settings({ storage, log });
   const loop = new FrameLoop({ log });
-  const camera = new CameraService({ video, mediaDevices: navigator.mediaDevices, log });
+  const camera = new CameraService({ video, mediaDevices: nativeCamera?.media ?? navigator.mediaDevices, log });
   const sensors = new OrientationSensor({ log });
   const head = new HeadTracker();
   const heat = new HeatGovernor();
   const light = new LightProbe(video);
-  const wakeLock = new WakeLock({ log });
+  // La app de iPhone ya deja la pantalla encendida por su cuenta.
+  const wakeLock = new WakeLock({ log, ...(native ? { api: { request: async () => Object.assign(new EventTarget(), { release: async () => {} }) } } : {}) });
   const governor = new QualityGovernor();
   const renderMeter = new RateMeter();
   let videoFrames = 0;
@@ -179,6 +197,11 @@ function boot() {
   let zoomFrom = null;
 
   const getStage = () => ({ width: stage.clientWidth, height: stage.clientHeight });
+  /** Lo que se come la muesca del iPhone a cada lado. */
+  const safeSides = () => {
+    const style = getComputedStyle(root);
+    return { safeLeft: Number.parseFloat(style.getPropertyValue('--safe-l')) || 0, safeRight: Number.parseFloat(style.getPropertyValue('--safe-r')) || 0 };
+  };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(orientation: portrait)');
   const isStill = () => settings.get('reduceMotion') || reducedMotion.matches;
@@ -203,6 +226,7 @@ function boot() {
         videoHeight: info.height ?? 9,
         lens: info.lens ?? 'wide',
         zoom: zoom.value,
+        fov: nativeCamera?.fov(info.lens) ?? null,
         tune: settings.get('anchorTune'),
       });
     },
@@ -212,12 +236,14 @@ function boot() {
   const toastHost = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
   const toast = createToasts(toastHost);
   const ownVoice = () => settings.get('voiceName') === 'jarvis';
-  const phoneVoice = createStartupVoice({
+  const phoneOptions = {
     preferred: () => (ownVoice() ? '' : settings.get('voiceName')),
     onError: (reason) => log.warn('voz', 'No se pudo reproducir la voz', reason),
-  });
+  };
+  const phoneVoice = native ? createNativeSpeech({ native, ...phoneOptions }) : createStartupVoice(phoneOptions);
   const startupVoice = createClipVoice({
     phone: phoneVoice,
+    speaker: native ? createNativeSpeaker(native) : null,
     enabled: ownVoice,
     // Mientras habla no se escucha a sí mismo.
     onSpeaking: (on) => ear.hush(on),
@@ -249,11 +275,21 @@ function boot() {
   }
   /** Safari no enseña la batería; en el resto se avisa al 20, al 10 y al 5 %. */
   const battery = createBattery({
+    ...(native ? { nav: nativeBattery(native) } : {}),
     onLow: (now) => {
       if (startupAnnounced) announce(`Batería al ${now.percent} %, señor.`, { speech: batteryLine(now, pick) });
     },
   });
   battery.start();
+  // Dentro de la app no se adivina el calor: lo dice el teléfono.
+  native?.on('thermal', ({ level }) => {
+    const change = heat.report(level, performance.now());
+    if (!change) return;
+    log.info('calor', heat.now.name, `${change.why}, a los ${Math.round(change.t / 60)} min`);
+    syncPower();
+    if (change.to > change.from && change.to === 2) announce('El teléfono se está calentando. Bajo el ritmo para que aguante', { speech: L.powerOn[1] });
+    if (change.to === 3) toast('Está muy caliente. Quítale la funda o déjalo descansar unos minutos', { duration: 9000 });
+  });
   /** iOS dibuja a la mitad en modo de bajo consumo: es lo único que deja ver de la batería. */
   let lowPower = false;
   /** Toda orden de botones y teclado pasa por el registro de herramientas. */
@@ -310,6 +346,7 @@ function boot() {
     },
   });
   const pace = new HandPace();
+  pace.setFree(Boolean(native));
   const pointer = new VirtualPointer({
     cursor: $('cursor'),
     onEvent: (name, text) => {
@@ -373,7 +410,8 @@ function boot() {
       cutout.clear();
     },
   });
-  const tracker = new HandTracker({
+  const tracker = new (native ? NativeHandTracker : HandTracker)({
+    native,
     video,
     log,
     getView,
@@ -404,7 +442,7 @@ function boot() {
       pace.read({ t, hands: hands.length, busy: pointer.busy || seen.some((hand) => hand.pinching), near: seen.some((hand) => !hand.lost && hand.ratio < closeAt + 0.22) });
       paceHands(t);
       overlay.update(controller.frame, t - delay, framesSeen);
-      if (settings.get('handInFront') && heat.handInFront) cutout.draw(controller.frame.hands, image);
+      if (image && settings.get('handInFront') && heat.handInFront) cutout.draw(controller.frame.hands, image);
       else cutout.clear();
       return;
     }
@@ -433,7 +471,7 @@ function boot() {
     hz: 15,
     priority: 0.3,
     // Un fotograma, una lectura. Si el navegador deja de avisar, no se para.
-    ready: () =>
+    ready: () => native ? tracker.fresh :
       frameMeter.source !== 'requestVideoFrameCallback' || videoFrames !== framesSeen || performance.now() - lastHandRun > 120,
     load: () => tracker.load(),
     run: (t) => {
@@ -477,8 +515,8 @@ function boot() {
       reach: get('handReach'),
       steadiness: get('steadiness'),
       profile: {
-        close: get('pinchClose') * sensitivity,
-        open: get('pinchOpen') * sensitivity,
+        close: (get('calibrated') ? get('pinchClose') : factoryPinch.close) * sensitivity,
+        open: (get('calibrated') ? get('pinchOpen') : factoryPinch.open) * sensitivity,
         mix: get('pinchMix'),
         slack: get('pinchSlack'),
         aimMs: get('pinchAimMs'),
@@ -615,7 +653,8 @@ function boot() {
   function syncEffects() {
     const save = settings.get('powerSave');
     camera.setFps(settings.get('smoothVideo') && !save && !dark && heat.smoothVideo ? 60 : 30);
-    root.classList.toggle('no-blur', save || !settings.get('glassBlur') || !heat.blur);
+    // Dentro de la app la cámara va debajo de la página: no hay nada suyo que desenfocar.
+    root.classList.toggle('no-blur', Boolean(native) || save || !settings.get('glassBlur') || !heat.blur);
   }
 
   function syncWakeLock() {
@@ -839,6 +878,7 @@ function boot() {
       zoom: { value: zoom.value, view: viewFactor(info, zoom.value), ...zoom.model },
       heading: sensors.pose?.heading == null ? null : { degrees: Math.round(sensors.pose.heading) % 360, name: cardinalName(sensors.pose.heading) },
       space: { anchored: space.anchored, focal: Math.round(space.focal), aim: gaze.active ? 'mirada' : 'dedo' },
+      native: native ? { ...native.info, ...native.state } : null,
       heat: { level: heat.level, name: heat.now.name, slowdown: round(heat.slowdown), history: heat.history },
       effects: { level: heat.level, blur: !root.classList.contains('no-blur'), dark },
       fps: { video: round(fpsVideo), render: round(fpsRender), videoMethod: frameMeter.source },
@@ -923,7 +963,8 @@ function boot() {
   });
 
   // --------------------------------------------------------------------- voz
-  const speechIn = createSpeechInput();
+  // Dentro de la app el dictado del navegador no existe, aunque diga que sí.
+  const speechIn = createSpeechInput(native ? { scope: {} } : {});
   rack.install('provider', createCommandProvider({ pick, wit: createWit({ pick, enabled: () => settings.get('humor') }) }));
   rack.activate('provider', 'ordenes');
   if (startupVoice.supported) {
@@ -932,7 +973,8 @@ function boot() {
   }
   /** El oído propio. Si está en uso, el dictado del navegador no se toca. */
   const patchEar = (patch) => store.set({ ear: { ...store.get().ear, ...patch } });
-  const ear = createLocalEar({
+  const ear = (native ? createNativeEar : createLocalEar)({
+    native,
     log,
     needsName: () => !voice.expecting && !store.get().dictating,
     isCalled: (text) => addressed(text).called || splitWake(text).called || (settings.get('earFree') && plainOrder(text)),
@@ -943,6 +985,8 @@ function boot() {
     },
     onMic: (mic) => patchVoice({ mic }),
     onSound: () => sphere.pulse(),
+    // Han dicho su nombre mientras hablaba: se calla y atiende.
+    onInterrupt: () => startupVoice.cancel(),
     onStall: () => {
       log.warn('oído', 'No llega sonido');
       toast('Toca la pantalla una vez con el dedo para que pueda oírte', { duration: 9000 });
@@ -1144,7 +1188,7 @@ function boot() {
   /** Abre el micrófono y se queda a la espera de su nombre. */
   async function startEar() {
     if (!ear.supported || store.get().ear.state === 'loading' || (ear.open && ear.ready)) return false;
-    const fresh = !(await earIsStored());
+    const fresh = !native && !(await earIsStored());
     patchEar({ state: 'loading', progress: 0 });
     if (fresh) toast('Bajo el oído de JARVIS: 82 MB, solo esta vez. Mejor con wifi', { duration: 8000 });
     markEar(true);
@@ -1163,6 +1207,7 @@ function boot() {
     earTimer = setTimeout(() => markEar(false), EAR_OK_MS);
     patchEar({ state: 'ready', progress: 1 });
     voice.start('wake');
+    if (ear.stats.inPhone === false) toast('Tu idioma no está bajado en el iPhone: lo que dices lo entienden los servidores de Apple. Para que no salga, activa Ajustes, General, Teclado, Dictado', { duration: 12_000 });
     if (fresh || !settings.get('earLearned')) {
       settings.set('earLearned', true);
       announce('Ya te oigo. Di «Jarvis» y lo que quieras', { speech: pick(L.earReady) });
@@ -1231,7 +1276,7 @@ function boot() {
   const desk = {};
   const cantani = createCantani({
     space,
-    getStage,
+    getStage: () => ({ ...getStage(), ...safeSides() }),
     getWindows: () => activeMode?.surfaces?.() ?? [],
     getSlots: () => activeMode?.lyricSlots?.() ?? null,
     isStill,
@@ -1556,7 +1601,7 @@ function boot() {
   }
   const start = createStartScreen({
     standalone: capabilities.standalone,
-    ear: ear.supported ? { on: () => settings.get('ear'), set: (value) => settings.set('ear', value), stored: earIsStored } : null,
+    ear: ear.supported ? { on: () => settings.get('ear'), set: (value) => settings.set('ear', value), stored: native ? async () => true : earIsStored, ...(native ? { note: 'El micrófono queda abierto y te entiende el reconocedor de Apple, dentro del teléfono si tu idioma está bajado.' } : {}) } : null,
     appleMobile: isAppleMobile(),
     animate: () => settings.get('bootSequence'),
     onStart: () => enter(true),
@@ -1859,8 +1904,8 @@ function boot() {
   syncHandOptions();
   syncPower();
   updateSphere();
-  registerServiceWorker({ toast, log, inUse: () => store.get().started });
-  log.info('app', `${BRAND.product} ${BRAND.version}`, capabilities.standalone ? 'instalada' : 'en el navegador');
+  if (!native) registerServiceWorker({ toast, log, inUse: () => store.get().started });
+  log.info('app', `${BRAND.product} ${BRAND.version}`, native ? `app de iPhone ${native.info.version ?? ''}` : capabilities.standalone ? 'instalada' : 'en el navegador');
 
   // Acceso para pruebas automatizadas y para la consola de desarrollo.
   window.pvos = Object.freeze({ gaze, ear, eye, get mode() { return activeMode; }, cantani, music, pointer, overlay, game, media, hand: () => controller.frame, space, head, store, settings, camera, tools, scheduler, loop, log, rack, voice, status, diagnostics });

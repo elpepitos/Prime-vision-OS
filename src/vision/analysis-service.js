@@ -71,6 +71,8 @@ export class AnalysisService {
   async run() {
     const video = this.#video;
     if (video.readyState < 2 || !video.videoWidth) return null;
+    // En la app de iPhone la imagen se pide; en el navegador ya está.
+    if (video.refresh && !(await video.refresh())) return null;
     const view = this.#getView();
     const source = visibleSource(video.videoWidth, video.videoHeight, view.width, view.height, view.zoom);
     if (!source) return null;

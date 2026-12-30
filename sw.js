@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = 'd8444583487e';
+const VERSION = 'a13a4c9c9e51';
 const FILES = [
   './',
   './css/base.css',
@@ -109,6 +109,11 @@ const FILES = [
   './src/modes/stark.js',
   './src/modes/stark/gauges.js',
   './src/modes/stark/visor.js',
+  './src/native/native-camera.js',
+  './src/native/native-ear.js',
+  './src/native/native-hands.js',
+  './src/native/native-voice.js',
+  './src/native/shell.js',
   './src/pwa.js',
   './src/sensors/battery.js',
   './src/sensors/head-tracker.js',

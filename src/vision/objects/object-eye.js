@@ -106,6 +106,7 @@ export function createObjectEye({ video, getView, log = null, makeWorker = () =>
   async function look() {
     await prepare();
     const view = getView();
+    await video.refresh?.({ width: 1280 });
     const { videoWidth, videoHeight } = video;
     const visible = video.readyState >= 2 && visibleSource(videoWidth, videoHeight, view.width, view.height, view.zoom);
     if (!visible || pending) return null;

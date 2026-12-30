@@ -3,7 +3,8 @@
  * Lo que la web no puede leer en iOS (batería, temperatura, wifi, Bluetooth)
  * aparece como no disponible. No se estima.
  */
-export function detectCapabilities(scope = globalThis) {
+/** @param native la app de iPhone, que sí puede leer lo que la web no */
+export function detectCapabilities(scope = globalThis, native = null) {
   const nav = scope.navigator ?? {};
   const doc = scope.document;
   const videoProto = scope.HTMLVideoElement?.prototype ?? {};
@@ -11,18 +12,20 @@ export function detectCapabilities(scope = globalThis) {
 
   return Object.freeze({
     secureContext: has(scope.isSecureContext),
-    camera: has(nav.mediaDevices?.getUserMedia),
+    camera: has(native) || has(nav.mediaDevices?.getUserMedia),
     frameCallback: 'requestVideoFrameCallback' in videoProto,
     wakeLock: 'wakeLock' in nav,
     serviceWorker: 'serviceWorker' in nav,
     motionSensors: 'DeviceOrientationEvent' in scope,
     motionNeedsPermission: typeof scope.DeviceOrientationEvent?.requestPermission === 'function',
-    battery: typeof nav.getBattery === 'function',
-    temperature: false,
+    battery: has(native) || typeof nav.getBattery === 'function',
+    temperature: has(native),
     orientationLock: typeof scope.screen?.orientation?.lock === 'function',
     fullscreen: has(doc?.documentElement?.requestFullscreen),
     webgpu: 'gpu' in nav,
+    native: has(native),
     standalone:
+      has(native) ||
       nav.standalone === true ||
       has(scope.matchMedia?.('(display-mode: standalone)')?.matches) ||
       has(scope.matchMedia?.('(display-mode: fullscreen)')?.matches),
