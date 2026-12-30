@@ -1,0 +1,15 @@
+name: Comprobar el Mac
+on:
+  push:
+    branches: [iphone]
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers
+          xcodebuild -version
+          ls /Applications | grep -i xcode
+          xcrun simctl list devices available | grep -i "iphone" | head -20
+          which xcodegen || true
