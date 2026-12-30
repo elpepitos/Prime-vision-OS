@@ -8,11 +8,13 @@ out.ready = await until(() => document.documentElement.classList.contains('is-re
 for (const [k, v] of Object.entries({ bootSequence: false, startupVoice: true, ear: true, lastMode: 'spatial', calibrated: true, handsLearned: true })) pvos.settings.set(k, v);
 document.querySelector('.power').click();
 out.live = await until(() => pvos.camera.state === 'live', 15000);
-out.listening = await until(() => pvos.status().ear?.open ?? pvos.status().voice?.ear?.open, 20000);
-const asked = [];
-const ask = pvos.native?.ask;
+out.listening = await until(() => pvos.store.get().ear.state === 'ready', 20000);
+const states = (out.states = []); pvos.store.subscribe?.(() => { const v = pvos.store.get().voice?.state; if (states.at(-1)?.[1] !== v) states.push([Math.round(performance.now()), v]); });
 out.calculadora = await until(() => document.querySelector('.window[data-app="calculator"]'), 60000);
 out.stark = await until(() => pvos.store.get().mode === 'stark', 60000);
+await wait(14000);
+out.modo = pvos.store.get().mode;
+out.pasos = (await webkit.messageHandlers.prime.postMessage({ cmd: 'ear.journal' })).steps; out.t0 = performance.timeOrigin;
 const s = pvos.status();
 out.voice = s.voice; out.ear = s.ear; out.native = s.native; out.heat = s.heat;
 out.log = pvos.log.entries().map((e) => `${e.level} ${e.area} ${e.message} ${typeof e.detail === 'object' ? JSON.stringify(e.detail) : e.detail ?? ''}`);

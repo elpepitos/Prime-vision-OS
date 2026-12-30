@@ -7,7 +7,7 @@ document.querySelector('.power').click();
 out.live = await until(() => pvos.camera.state === 'live', 15000);
 const events = [];
 addEventListener('message', (e) => { if (/youtube/.test(e.origin)) { try { const d = JSON.parse(e.data); if (d.event !== 'infoDelivery' || d.info?.playerState !== undefined || d.info?.currentTime > 0) events.push([Math.round(performance.now()), d.event, d.info?.playerState ?? null, d.info?.currentTime ?? null, d.event === 'onError' ? d.info : null]); } catch {} } });
-out.orden = await pvos.tools.execute('cantani.play', { query: 'Queen Bohemian Rhapsody' }, { source: 'voice' }).catch((e) => String(e));
+out.orden = await pvos.tools.execute('cantani.play', { song: 'Bohemian Rhapsody Queen' }, { source: 'voice' }).catch((e) => String(e));
 await wait(25000);
 out.frames = [...document.querySelectorAll('iframe')].map((f) => ({ src: f.src.slice(0, 120), allow: f.allow }));
 out.events = events.slice(0, 60);

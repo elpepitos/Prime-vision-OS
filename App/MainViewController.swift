@@ -141,6 +141,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             self.ear.stop()
             answer([:])
         }
+        bridge.on("ear.journal") { [unowned self] _, answer in answer(["steps": self.ear.journal]) }
         bridge.on("ear.hush") { [unowned self] args, answer in
             self.ear.hush(args["on"] as? Bool ?? false)
             answer([:])

@@ -16,7 +16,7 @@ sqlite3 "$TCC" "INSERT OR REPLACE INTO access (service, client, client_type, aut
 sqlite3 "$TCC" "SELECT service, client, auth_value FROM access;" >> $OUT/simulador.txt
 xcrun simctl spawn $ID launchctl stop com.apple.tccd
 bash pruebas/voces.sh
-for guion in ${GUIONES:-inicio jarvis musica}; do
+for guion in ${GUIONES:-jarvis musica}; do
   xcrun simctl terminate $ID com.elpepitos.primevision 2>/dev/null
   rm -f /tmp/$guion.json
   SIMCTL_CHILD_PRIME_VOZ=$PWD/pruebas/ordenes.wav SIMCTL_CHILD_PRIME_URL=http://localhost:8099/ SIMCTL_CHILD_PRIME_ENSAYO=$PWD/pruebas/$(cat pruebas/guiones/$guion.manos) SIMCTL_CHILD_PRIME_GUION=$PWD/pruebas/guiones/$guion.js SIMCTL_CHILD_PRIME_SALIDA=/tmp/$guion.json \
@@ -29,5 +29,5 @@ for guion in ${GUIONES:-inicio jarvis musica}; do
   xcrun simctl io $ID screenshot --type=jpeg $OUT/$guion-fin.jpg > /dev/null 2>&1
   cp /tmp/$guion.json $OUT/ 2>/dev/null; tail -c 4000 /tmp/$guion.err > $OUT/$guion.err.txt
 done
-xcrun simctl spawn $ID log show --last 10m --style compact --predicate 'process == "PrimeVision"' 2>/dev/null | grep -iE "error|fault|speech|audio" | tail -60 > $OUT/sistema.txt
+xcrun simctl spawn $ID log show --last 10m --style compact --predicate 'process == "PrimeVision"' 2>/dev/null | grep -iE "error|fault|speech|kLSR|kAF" | grep -v WebKit | tail -80 > $OUT/sistema.txt
 ls -la $OUT

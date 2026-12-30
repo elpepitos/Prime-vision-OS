@@ -16,7 +16,10 @@ final class Ear: NSObject {
     private var task: SFSpeechRecognitionTask?
     private var turn = 0
     private var wanted = false
+    /// JARVIS está hablando: solo se atiende a su nombre, para poder cortarle.
     private var hushed = false
+    /// Esta frase empezó mientras hablaba él: lo que hay antes del nombre es su propia voz.
+    private var overlapped = false
     private var pause = 0.7
     private var timer: Timer?
     private var playback: DispatchSourceTimer?
@@ -43,6 +46,13 @@ final class Ear: NSObject {
         "Stark", "Spatial", "Reality", "Immersive", "Cinema", "Cantani", "Estela", "TikTok", "YouTube", "Spotify", "linterna", "inicio",
     ]
     private static let languages = ["es-US", "es-MX", "es-419", "es-ES"]
+
+    /// Los últimos pasos, para saber por qué no oyó algo. Van en el diagnóstico.
+    private(set) var journal: [String] = []
+    private func note(_ what: String) {
+        journal.append("\(Int(Date().timeIntervalSince1970 * 1000)) \(what)")
+        if journal.count > 60 { journal.removeFirst(journal.count - 60) }
+    }
 
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
@@ -114,8 +124,18 @@ final class Ear: NSObject {
     func hush(_ on: Bool) {
         guard on != hushed else { return }
         lock.withLock { hushed = on }
+        note(on ? "tapado" : "destapado")
         guard wanted else { return }
-        if on { drop() } else { begin() }
+        // Si le han cortado, la orden ya va a medias: no se empieza de nuevo.
+        if on || !overlapped || text.isEmpty { begin() }
+    }
+
+    private static let name = try! NSRegularExpression(pattern: "\\b\\p{L}{0,2}[aá]r[vb]i[sz]?\\b", options: .caseInsensitive)
+
+    /// Desde su nombre en adelante, o nada si no lo han dicho.
+    private static func fromName(_ text: String) -> String? {
+        let match = name.matches(in: text, range: NSRange(text.startIndex..., in: text)).last
+        return match.flatMap { Range($0.range, in: text) }.map { String(text[$0.lowerBound...]) }
     }
 
     func set(pause ms: Double) { pause = max(0.4, min(3, ms / 1000)) }
@@ -173,7 +193,7 @@ final class Ear: NSObject {
     private func take(_ buffer: AVAudioPCMBuffer) {
         measure(buffer)
         // Esto llega por el hilo del sonido, y la petición se cambia en el principal.
-        lock.withLock { hushed ? nil : request }?.append(buffer)
+        lock.withLock { request }?.append(buffer)
     }
 
     private func measure(_ buffer: AVAudioPCMBuffer) {
@@ -193,8 +213,9 @@ final class Ear: NSObject {
     // MARK: - Reconocedor
 
     private func begin() {
-        guard wanted, !hushed, let recognizer else { return }
+        guard wanted, let recognizer else { return }
         drop()
+        overlapped = hushed
         turn += 1
         let mine = turn
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -205,6 +226,7 @@ final class Ear: NSObject {
         request.addsPunctuation = false
         lock.withLock { self.request = request }
         startedAt = now
+        note("escucha")
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async { self?.receive(result, error, mine) }
         }
@@ -226,14 +248,25 @@ final class Ear: NSObject {
     private func receive(_ result: SFSpeechRecognitionResult?, _ error: Error?, _ mine: Int) {
         guard mine == turn else { return }
         if let result {
-            let heard = result.bestTranscription.formattedString
+            var heard = result.bestTranscription.formattedString
+            if overlapped {
+                guard let named = Self.fromName(heard) else {
+                    if result.isFinal { begin() }
+                    return
+                }
+                if text.isEmpty {
+                    note("le cortan")
+                    onEvent?(["type": "interrupt"])
+                }
+                heard = named
+            }
             if !heard.isEmpty, heard != text {
                 if text.isEmpty {
                     firstAt = now
                     onEvent?(["type": "sound"])
                 }
                 text = heard
-                options = result.transcriptions.prefix(4).map(\.formattedString)
+                options = result.transcriptions.prefix(4).map(\.formattedString).compactMap { overlapped ? Self.fromName($0) : $0 }
                 changedAt = now
                 onEvent?(["type": "partial", "text": heard])
             }
@@ -241,6 +274,7 @@ final class Ear: NSObject {
             return
         }
         guard let error = error as NSError? else { return }
+        note("fallo \(error.domain) \(error.code) \(error.localizedDescription)")
         if !text.isEmpty {
             finish()
             return
@@ -258,7 +292,7 @@ final class Ear: NSObject {
         turn += 1
         let wait = error.code == 1110 ? 0.05 : 0.4 * Double(failures.count)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-            guard let self, self.wanted, !self.hushed else { return }
+            guard let self, self.wanted, self.turn == mine + 1 else { return }
             self.begin()
         }
     }
@@ -268,6 +302,7 @@ final class Ear: NSObject {
         let (said, list, seconds, wait) = (text, options, changedAt - firstAt, now - changedAt)
         begin()
         guard !said.isEmpty else { return }
+        note("frase de \(said.count) letras")
         onEvent?(["type": "phrase", "text": said, "options": list, "seconds": max(0, seconds), "ms": wait * 1000])
     }
 
@@ -286,7 +321,7 @@ final class Ear: NSObject {
         if !text.isEmpty {
             // Que el texto no cambie no basta: puede seguir hablando.
             if now - changedAt > pause, now - loud > pause * 0.5 || now - changedAt > pause * 2.5 { finish() }
-        } else if !hushed, task != nil, now - startedAt > 50, now - loud > 1 {
+        } else if task != nil, now - startedAt > 50, now - loud > 1 {
             // Una escucha muy larga se hace pesada, y la de los servidores caduca al minuto.
             begin()
         }
@@ -295,6 +330,7 @@ final class Ear: NSObject {
     private func reopen(_ why: String) {
         guard wanted else { return }
         reopened += 1
+        note("reabre: \(why)")
         lock.withLock { bufferAt = now }
         do {
             try listen()
