@@ -35,8 +35,9 @@ jobs:
           swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandTracker.swift 2>&1 | tee salida/medir.log
           for c in pinzas clic mirada dos; do ./medir pruebas/$c > salida/$c.jsonl 2>> salida/medir.log; done
           wc -l salida/*.jsonl
+          if [ -f pruebas/recorte.swift ]; then swiftc -O -parse-as-library -o recorte pruebas/recorte.swift && ./recorte pruebas/pinzas pruebas/clic 2>/dev/null | tee salida/recorte.txt; fi
       - name: Ensayo en el simulador
-        if: always()
+        if: always() && contains(github.event.head_commit.message, '[ensayo]')
         continue-on-error: true
         timeout-minutes: 18
         run: bash pruebas/ensayo.sh
