@@ -44,7 +44,9 @@ final class Ear: NSObject {
     private var floorDb: Float = -60
     /// El último sonido, por si el reconocedor se estaba reiniciando justo al empezar una frase.
     private var recent: [(at: Double, buffer: AVAudioPCMBuffer)] = []
-    private static let memory = 1.5
+    private static let memory = 8.0
+    /// Cuándo empezó a oírse lo que se oye ahora.
+    private var loudFrom = 0.0
 
     /// Palabras que un reconocedor corriente no espera. Con esto acierta con el nombre.
     private static let hints = [
@@ -141,7 +143,7 @@ final class Ear: NSObject {
         if overlapped, !text.isEmpty { return }
         // Y si ya hay alguien hablando, no se pierde el principio.
         let speaking = now - lock.withLock { loudAt } < 0.15
-        begin(resume: speaking)
+        begin(resume: speaking, brief: true)
         trailing = speaking
     }
 
@@ -232,14 +234,19 @@ final class Ear: NSObject {
             level = db
             // El ruido de fondo sube despacio y baja deprisa.
             floorDb = db < floorDb ? db : floorDb + (db - floorDb) * 0.004
-            if db > floorDb + 9 { loudAt = now }
+            if db > floorDb + 9 {
+                if now - loudAt > 0.9 { loudFrom = now }
+                loudAt = now
+            }
         }
     }
 
     // MARK: - Reconocedor
 
-    /// - Parameter resume: sigue donde estaba, sin perder lo que sonó mientras tanto.
-    private func begin(resume: Bool = false) {
+    /// - Parameters:
+    ///   - resume: sigue donde estaba, sin perder lo que sonó mientras tanto.
+    ///   - brief: solo el último segundo y medio; antes hablaba él.
+    private func begin(resume: Bool = false, brief: Bool = false) {
         guard wanted, let recognizer else { return }
         drop()
         overlapped = hushed
@@ -253,7 +260,14 @@ final class Ear: NSObject {
         request.taskHint = .confirmation
         request.addsPunctuation = false
         lock.withLock {
-            if resume { recent.forEach { request.append($0.buffer) } } else { recent = [] }
+            if resume {
+                // Lo dicho hace nada, entero: a veces el reconocedor se rinde con la frase ya dentro.
+                let from = !brief && now - loudAt < 4 ? min(loudFrom - 0.4, now - 1.5) : now - 1.5
+                recent.removeAll { $0.at < from }
+                recent.forEach { request.append($0.buffer) }
+            } else {
+                recent = []
+            }
             self.request = request
         }
         startedAt = now
