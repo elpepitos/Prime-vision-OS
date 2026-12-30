@@ -1,0 +1,1521 @@
+/* --------------------------------------------------------------- espacio */
+
+.space {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+/* Cada elemento es su propia capa: space.js le da la perspectiva con una matriz. */
+.space-item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.space-item.is-behind {
+  visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- inicio */
+
+.home {
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(8, 92px);
+  gap: 16px 4px;
+}
+
+.app-tile {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 34px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: arrive 0.5s var(--ease) backwards;
+}
+
+/* Pantalla baja: todo en una fila. */
+@media (max-height: 330px) {
+  .home {
+    grid-template-columns: repeat(8, 80px);
+    gap: 6px 4px;
+  }
+
+  .app-icon {
+    width: 58px;
+    height: 58px;
+  }
+
+  .app-tile .app-name {
+    font-size: min(0.875rem, 13.5px);
+  }
+}
+
+/* Entran del centro hacia fuera, casi a la vez. */
+.app-tile:nth-child(8n + 2),
+.app-tile:nth-child(8n + 7) {
+  animation-delay: 0.04s;
+}
+
+.app-tile:nth-child(8n + 1),
+.app-tile:nth-child(8n) {
+  animation-delay: 0.08s;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+
+.app-icon {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--from), var(--to));
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.5), inset 0 -8px 16px rgb(0 0 0 / 0.14), 0 10px 26px rgb(0 0 0 / 0.36);
+  transition: transform 0.28s var(--ease), box-shadow 0.28s;
+}
+
+.app-icon .icon {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.9;
+}
+
+.app-name {
+  font-size: min(0.875rem, 15.5px);
+  font-weight: 600;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 0.75), 0 0 2px rgb(0 0 0 / 0.6);
+}
+
+.app-tile {
+  --from: #8c96ab;
+  --to: #545d73;
+}
+
+[data-tone='notes'] {
+  --from: #ffcf57;
+  --to: #ef8f1c;
+}
+
+[data-tone='calculator'] {
+  --from: #69728a;
+  --to: #2c3242;
+}
+
+[data-tone='system'] {
+  --from: #53dcae;
+  --to: #0f8f86;
+}
+
+[data-tone='youtube'] {
+  --from: #ff8f86;
+  --to: #d3263d;
+}
+
+[data-tone='tiktok'] {
+  --from: #5b6072;
+  --to: #12141c;
+}
+
+[data-tone='spotify'] {
+  --from: #56e08a;
+  --to: #0d7a45;
+}
+
+[data-tone='music'] {
+  --from: #ff9fc4;
+  --to: #b8326f;
+}
+
+[data-tone='cantani'] {
+  --from: #c9a2ff;
+  --to: #5a2fc2;
+}
+
+[data-tone='photos'] {
+  --from: #8fd0ff;
+  --to: #2a62c9;
+}
+
+[data-tone='estela'] {
+  --from: #7fd8ff;
+  --to: #5a45ea;
+}
+
+[data-tone='settings'] {
+  --from: #a5b0c6;
+  --to: #5e6880;
+}
+
+[data-tone='mode-reality'] {
+  --from: #74c3ff;
+  --to: #2a6fe0;
+}
+
+[data-tone='mode-stark'] {
+  --from: #4fe3f5;
+  --to: #0a74ac;
+}
+
+[data-tone='mode-cinema'] {
+  --from: #ff8a7c;
+  --to: #cf2c58;
+}
+
+[data-tone='mode-immersive'] {
+  --from: #9d86ff;
+  --to: #3d2cb4;
+}
+
+:is([data-tone='more'], [data-tone='back'], .is-pending) .app-icon {
+  background: rgb(60 66 84 / 0.72);
+}
+
+.is-pending {
+  opacity: 0.72;
+}
+
+.app-tile.is-aimed {
+  background: none;
+}
+
+/* Se acerca a la mano. */
+.app-tile.is-aimed .app-icon {
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.7), 0 0 0 5px rgb(255 255 255 / 0.34), 0 18px 36px rgb(0 0 0 / 0.42);
+  transform: scale(1.13);
+}
+
+.app-tile:active .app-icon {
+  transform: scale(0.95);
+}
+
+/* -------------------------------------------------------------- ventanas */
+
+.window {
+  display: grid;
+  /* La barra puede ser más ancha que la ventana y no la ensancha. */
+  grid-template: minmax(0, 1fr) 54px / minmax(0, 1fr);
+  touch-action: none;
+  animation: open 0.42s var(--ease);
+  transition: opacity 0.25s, visibility 0.25s;
+}
+
+/* Lo que se aleja se apaga un poco. */
+.window-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(6 8 14 / calc(0.32 * var(--far, 0)));
+  pointer-events: none;
+}
+
+.window.is-pinned .window-bar {
+  cursor: default;
+}
+
+.window.is-pinned .window-grip {
+  display: none;
+}
+
+.window-pin[aria-pressed='true'] {
+  color: #10131c;
+  background: rgb(255 255 255 / 0.92);
+}
+
+.window-pin[aria-pressed='true'] .icon path {
+  fill: currentColor;
+}
+
+/* Fijada justo detrás de Inicio. */
+.window.is-shaded {
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+/* Inicio está delante. */
+.window.is-veiled {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+  }
+}
+
+.window-glass {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 32px;
+  transition: box-shadow 0.3s;
+}
+
+.window.is-focused .window-glass {
+  box-shadow: var(--glass-edge), 0 24px 60px rgb(0 0 0 / 0.46);
+}
+
+.window-body {
+  container: window / size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  padding: 16px 20px 18px;
+  overflow: auto;
+}
+
+/* De aquí se agarra. Lleva el nombre: no es una raya, es el título. */
+.window-bar {
+  /* Por delante de la esquina de estirar: sus botones pueden caer debajo. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  justify-self: center;
+  width: max-content;
+  margin: 0 -200px;
+  padding-top: 10px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.window-handle {
+  display: grid;
+  place-items: center;
+  min-width: 132px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: transform 0.25s var(--ease), min-width 0.25s var(--ease);
+}
+
+
+.window-bar .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.window-bar .btn .icon {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.2;
+}
+
+.window.is-grabbed .window-handle {
+  min-width: 156px;
+  transform: scale(1.05);
+}
+
+/* Cuelga por fuera de la esquina: no tapa nada de lo que hay dentro. */
+.window-grip {
+  position: absolute;
+  right: -34px;
+  bottom: 20px;
+  width: 60px;
+  height: 60px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* Abraza la esquina de la que se estira. Solo en la ventana que se está usando. */
+.window-grip::after {
+  content: '';
+  position: absolute;
+  right: 26px;
+  bottom: 26px;
+  width: 28px;
+  height: 28px;
+  border: solid rgb(255 255 255 / 0.72);
+  border-width: 0 4px 4px 0;
+  border-bottom-right-radius: 38px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.window.is-focused .window-grip::after {
+  opacity: 1;
+}
+
+.window-tray {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.tray-chip {
+  justify-content: flex-start;
+  pointer-events: auto;
+}
+
+@container ui (max-width: 820px) {
+  .window-tray {
+    bottom: 66px;
+  }
+}
+
+@media (max-height: 330px) {
+  .window-tray {
+    bottom: 62px;
+  }
+}
+
+/* ---------------------------------------------------------- aplicaciones */
+
+.readouts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  line-height: 1.6;
+}
+
+.readouts dt {
+  color: var(--ink-soft);
+}
+
+.readouts dd {
+  margin-left: auto;
+  font-weight: 600;
+  text-align: right;
+}
+
+.app-system dt {
+  flex: none;
+}
+
+.app-system dd {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-notes {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.app-notes textarea {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  /* 16 px reales: por debajo, Safari amplía la página al enfocar. */
+  font-size: max(16px, 1.0625rem);
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.app-notes textarea.is-aimed {
+  background: none;
+}
+
+.app-notes textarea::placeholder {
+  color: var(--ink-soft);
+}
+
+.app-status {
+  min-height: 1.35em;
+  color: var(--ink-soft);
+}
+
+/* Debajo de una app, sus mandos: siempre del mismo tamaño, que se aciertan mirándolos. */
+.app-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-tools .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.app-tools .btn-primary {
+  padding: 0 16px;
+}
+
+.app-notes.is-dictating textarea {
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.calc {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.calc-screen {
+  display: grid;
+  align-content: end;
+  min-width: 0;
+}
+
+.calc-line {
+  min-height: 1.35em;
+  overflow: hidden;
+  color: var(--ink-soft);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.calc-result {
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.calc-pad {
+  display: grid;
+  grid-template: repeat(5, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calc-key {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background-color: var(--fill);
+  font-size: 1.375rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s, transform 0.12s;
+}
+
+.calc-key.is-op,
+.calc-key.is-equal {
+  background-color: rgb(255 178 77 / 0.85);
+  color: #1b1206;
+}
+
+.calc-key.is-equal {
+  grid-column: span 2;
+}
+
+.calc-key.is-tool {
+  background-color: rgb(255 255 255 / 0.28);
+}
+
+.calc-key:active {
+  background-color: rgb(255 255 255 / 0.5);
+  transform: scale(0.94);
+}
+
+/* En el teléfono tumbado, la cuenta a un lado y las teclas a lo alto: así no encogen. */
+@container window (max-height: 260px) {
+  .calc {
+    grid-template: minmax(0, 1fr) / 6.75rem minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .calc-screen {
+    align-content: center;
+  }
+
+  .calc-line {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .calc-result {
+    font-size: 1.75rem;
+  }
+
+  .calc-pad {
+    gap: 5px;
+  }
+
+  .calc-key {
+    border-radius: 13px;
+    font-size: 1.1875rem;
+  }
+}
+
+@media (max-height: 330px) {
+  .window-body {
+    padding: 8px 18px 10px;
+  }
+}
+
+/* --------------------------------------------------- YouTube y TikTok */
+
+.window-body.app-media {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 46px;
+  gap: 8px;
+  padding: 10px 9px 10px 12px;
+  overflow: hidden;
+}
+
+.app-media[data-view='consent'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.media-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #000;
+}
+
+/* A su tamaño natural y reducido a la ventana: los textos del reproductor caben. */
+.media-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 480px;
+  height: 270px;
+  border: 0;
+  transform: translate(-50%, -50%);
+}
+
+[data-site='tiktok'] .media-frame {
+  width: 325px;
+  height: 578px;
+}
+
+.media-side {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.media-side .btn {
+  min-width: 42px;
+  min-height: 0;
+  max-height: 46px;
+  align-self: center;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.media-side .btn[aria-pressed='true'] {
+  background: var(--fill-strong);
+}
+
+.media-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 4px 2px 6px;
+  overflow: hidden auto;
+}
+
+.app-media[data-view='consent'] .media-page {
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.media-page h2 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.media-page p {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.media-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.media-head .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.media-head .btn-primary {
+  color: #11141d;
+}
+
+.media-head input {
+  flex: 1 1 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--fill);
+  /* 16 px reales: por debajo, Safari amplía la página al enfocar. */
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.media-head input::placeholder {
+  color: rgb(255 255 255 / 0.68);
+}
+
+.media-list {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.media-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.media-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 21px;
+  background: var(--fill);
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-item[aria-current='true'] {
+  background: var(--fill-strong);
+}
+
+.media-item .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.media-item span {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-item small {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.media-thumb {
+  flex: none;
+  width: 56px;
+  height: 34px;
+  margin-left: -6px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.media-search {
+  display: flex;
+  gap: 6px;
+}
+
+.media-search input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 21px;
+  background: var(--fill-strong);
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.media-search input::placeholder {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.media-search a.btn {
+  color: inherit;
+}
+
+[data-site='tiktok'] .media-search {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+[data-site='tiktok'] .media-search input {
+  flex: 1 1 100%;
+}
+
+.media-steps {
+  display: grid;
+  gap: 3px;
+  padding-left: 1.3em;
+  font-size: 0.875rem;
+}
+
+[data-site='spotify'] .media-frame {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+}
+
+.media-side a.btn {
+  color: inherit;
+}
+
+[data-app='tiktok'] .window-handle {
+  min-width: 92px;
+  padding: 0 14px;
+}
+
+/* La ventana de TikTok es alta y estrecha. */
+[data-site='tiktok'][data-view='list'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-site='tiktok'][data-view='list'] .media-side {
+  display: none;
+}
+
+@container window (max-width: 230px) {
+  .media-head .btn-label {
+    font-size: 0.8125rem;
+  }
+
+  .media-page p {
+    font-size: 0.8125rem;
+  }
+}
+
+/* ------------------------------------------------------- música y fotos */
+
+.window-body.app-music {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 14px 12px;
+  overflow: hidden;
+}
+
+.music-now {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.music-title {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-now .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.music-now .btn-round {
+  background: #fff;
+  color: #11141d;
+}
+
+/* Tres barras que se mueven solo si de verdad está sonando. */
+.music-wave {
+  flex: none;
+  width: 20px;
+  height: 18px;
+  margin: 0 8px 0 4px;
+  background: linear-gradient(currentcolor, currentcolor) 0 100% / 4px 35% no-repeat, linear-gradient(currentcolor, currentcolor) 8px 100% / 4px 35% no-repeat,
+    linear-gradient(currentcolor, currentcolor) 16px 100% / 4px 35% no-repeat;
+  color: var(--ink-soft);
+}
+
+.app-music.is-playing .music-wave {
+  color: var(--mint);
+  animation: wave 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes wave {
+  0% {
+    background-size: 4px 30%, 4px 90%, 4px 50%;
+  }
+
+  50% {
+    background-size: 4px 95%, 4px 40%, 4px 80%;
+  }
+
+  100% {
+    background-size: 4px 55%, 4px 75%, 4px 100%;
+  }
+}
+
+.music-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 78px;
+  overflow: hidden auto;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--fill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chip[aria-pressed='true'] {
+  background: #fff;
+  color: #11141d;
+}
+
+.music-list {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.media-help .btn {
+  margin-top: 6px;
+}
+
+.window-body.app-photos {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.photo {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 18px;
+  object-fit: contain;
+}
+
+.photo-count {
+  margin-right: auto;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.app-photos[data-empty='true'] :is(.photo, .photo-count, .app-tools .btn:not(.btn-primary)) {
+  display: none;
+}
+
+.app-photos[data-empty='false'] .media-help {
+  display: none;
+}
+
+.app-photos[data-empty='true'] {
+  align-content: center;
+  grid-template-rows: auto auto;
+  text-align: center;
+}
+
+.app-photos[data-empty='true'] .app-tools {
+  justify-content: center;
+}
+
+/* --------------------------------------------------------------- Estela */
+
+.game {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.game-board {
+  position: absolute;
+  top: max(10px, var(--safe-t));
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  min-height: 46px;
+  padding: 7px 22px;
+  border-radius: 23px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.game-board b {
+  font-size: 1.375rem;
+}
+
+.game-time {
+  display: inline-block;
+  min-width: 1.3em;
+  text-align: right;
+}
+
+.game-board.is-ending .game-time {
+  color: var(--coral);
+}
+
+.game-record {
+  color: var(--ink-soft);
+}
+
+.game-center {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(92vw, 600px);
+  text-align: center;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.7);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.game-center p {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.game-center .game-count {
+  font-size: 5.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.game-center .game-safe {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.game.is-over .game-center {
+  width: min(92vw, 420px);
+  padding: 20px 24px 22px;
+  border-radius: 32px;
+  text-shadow: none;
+  pointer-events: auto;
+}
+
+.game-center h2 {
+  font-size: 1.625rem;
+  font-weight: 700;
+}
+
+.game-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.game-actions .btn {
+  min-width: 128px;
+  min-height: 50px;
+  border-radius: 25px;
+}
+
+.game-quit {
+  position: absolute;
+  left: max(14px, var(--safe-l));
+  bottom: max(10px, var(--safe-b));
+  min-height: 50px;
+  padding: 0 20px 0 16px;
+  border-radius: 25px;
+}
+
+.game.is-over .game-quit {
+  display: none;
+}
+
+/* Jugando no hace falta nada más. El corte de cámara sigue a la vista. */
+.is-playing .btn.voice-button {
+  z-index: 75;
+}
+
+.is-playing .toasts {
+  top: calc(max(10px, var(--safe-t)) + 56px);
+}
+
+.is-playing :is(.ui, .space, .hud) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ HUD */
+
+/*
+ * Ningún trazo sin significado: cada marca está pegada a lo que mide y lo dice.
+ */
+.hud {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* El visor de Stark. Oscurece un poco los bordes: la luz azul se lee sobre una pared blanca. */
+[data-mode='stark'] .hud {
+  background: radial-gradient(ellipse 64% 78% at 50% 50%, rgb(4 22 62 / 0.2) 34%, rgb(2 14 44 / 0.72) 100%);
+}
+
+.visor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.visor-on {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+
+[data-mode='stark'] :is(.island, .dock, .camera-switch, .toast) {
+  background: rgb(5 26 64 / 0.5);
+  box-shadow: inset 0 0 0 1.25px rgb(92 214 255 / 0.62), 0 0 18px rgb(22 104 255 / 0.28);
+}
+
+[data-mode='stark'] .island {
+  font-family: Saira, system-ui, sans-serif;
+}
+
+/* Pedida la brújula, sus letras van en la regla de giro. */
+[data-mode='stark'].is-gazing .compass {
+  display: none;
+}
+
+/* --------------------------------------------------------------- cinema */
+
+[data-mode='cinema'] .stage,
+[data-mode='cinema'] .backdrop {
+  background: #000;
+}
+
+.cinema-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.cinema-video {
+  width: calc(100% * var(--screen, 1));
+  height: calc(100% * var(--screen, 1));
+  object-fit: contain;
+  transition: width 0.35s var(--ease), height 0.35s var(--ease);
+}
+
+.cinema-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: max-content;
+  text-align: center;
+  transform: translate(-50%, -46%);
+}
+
+.cinema-empty h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.cinema-empty p {
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.cinema-controls {
+  position: absolute;
+  left: 50%;
+  bottom: 66px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 580px);
+  padding: 4px 10px 4px 5px;
+  border-radius: 28px;
+  transform: translateX(-50%);
+}
+
+.cinema-controls input {
+  flex: 1;
+  min-width: 60px;
+}
+
+.cinema-time {
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ immersive */
+
+.immersive-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.immersive-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 68px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  width: max-content;
+  padding: 4px 6px 4px 20px;
+  border-radius: 26px;
+  transform: translateX(-50%);
+}
+
+.immersive-hint:not(:has(.btn:not([hidden]))) {
+  padding-right: 20px;
+}
+
+/* ------------------------------------------------------------------ Cantani */
+.window-body.app-cantani {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 14px;
+}
+
+.cantani-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.cantani-page.is-consent {
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.cantani-page.is-consent .icon {
+  width: 34px;
+  height: 34px;
+}
+
+.cantani-head,
+.cantani-row,
+.cantani-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cantani-head .btn,
+.cantani-row .btn,
+.cantani-foot .btn {
+  flex: none;
+}
+
+.cantani-song {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.cantani-title {
+  display: block;
+  overflow: hidden;
+  font-size: 1.3rem;
+  font-stretch: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cantani-artist {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cantani-status {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+/* Interruptor grande: con la mirada no se acierta a uno pequeño. */
+.cantani-power {
+  flex: none;
+  width: 74px;
+  height: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.2s;
+}
+
+.cantani-power i {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  transition: transform 0.24s var(--ease);
+}
+
+.cantani-power[aria-checked='true'] {
+  background: #7a46e8;
+}
+
+.cantani-power[aria-checked='true'] i {
+  transform: translateX(30px);
+}
+
+.cantani-shift {
+  min-width: 4.6em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cantani-row > .btn:last-child {
+  margin-left: auto;
+}
+
+.cantani-colors {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+.cantani-color {
+  width: 34px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cantani-color::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.cantani-color[aria-pressed='true']::before {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.cantani-foot .is-linked {
+  background: #7a46e8;
+}
+
+.cantani-field {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill-strong);
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.cantani-field.is-code {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.cantani-field::placeholder {
+  color: rgb(255 255 255 / 0.72);
+}
+
+/* Las letras en la habitación. Lo que falta por cantar va tenue; lo cantado, encendido.
+   El peso y la anchura de la letra marcan qué palabra manda en la línea. */
+.lyric {
+  width: max-content;
+  pointer-events: none;
+}
+
+.lyric-line {
+  margin: 0;
+  color: #fff;
+  font-size: calc(2rem * var(--fit, 1));
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+  animation: lyric-drift 7s ease-in-out infinite alternate;
+}
+
+.lyric[data-side='left'] .lyric-line {
+  text-align: left;
+}
+
+.lyric[data-side='right'] .lyric-line {
+  text-align: right;
+}
+
+.lyric-word {
+  position: relative;
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(14px) scale(0.94) rotate(var(--tilt));
+  transition: opacity 0.45s ease calc(var(--order) * 45ms), transform 0.7s var(--ease) calc(var(--order) * 45ms);
+}
+
+.lyric-word.is-big {
+  font-size: 1.62em;
+  font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1;
+}
+
+.lyric-word.is-small {
+  font-size: 0.74em;
+  font-weight: 500;
+  font-stretch: 85%;
+}
+
+.lyric-base {
+  color: rgb(255 255 255 / 0.56);
+  text-shadow: 0 0 3px rgb(0 0 0 / 0.65), 0 2px 14px rgb(0 0 0 / 0.6);
+}
+
+.lyric-lit {
+  position: absolute;
+  inset: 0;
+  color: var(--lyric);
+  clip-path: inset(-60% 100% -60% -30%);
+  text-shadow: 0 0 16px var(--lyric);
+}
+
+.lyric.is-coming.is-in .lyric-word {
+  opacity: 0.5;
+  transform: rotate(var(--tilt));
+}
+
+.lyric.is-active .lyric-word {
+  opacity: 1;
+  transform: rotate(var(--tilt));
+}
+
+.lyric.is-leaving .lyric-word {
+  opacity: 0;
+  transform: translateY(-18px) scale(1.05) rotate(var(--tilt));
+  transition-duration: 0.4s, 0.6s;
+  transition-delay: calc(var(--order) * 20ms);
+}
+
+/* En el visor de Stark, con su tipografía y su luz azul. */
+[data-mode='stark'] .lyric-line {
+  font-family: 'Saira', system-ui, sans-serif;
+}
+
+[data-mode='stark'] .lyric-base {
+  color: rgb(146 222 255 / 0.62);
+}
+
+@keyframes lyric-drift {
+  from {
+    transform: translate3d(-4px, 3px, 0);
+  }
+
+  to {
+    transform: translate3d(5px, -5px, 0);
+  }
+}
+
+@media (max-height: 330px) {
+  .lyric-line {
+    font-size: calc(1.6rem * var(--fit, 1));
+  }
+}

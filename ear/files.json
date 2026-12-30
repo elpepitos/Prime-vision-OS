@@ -1,0 +1,53 @@
+{
+ "runtime": {
+  "size": 16553660,
+  "sha256": "9c3a0caf3091c02b0027c5dfae4253bf9acecee3cd239008a46c0d6afe700b6a"
+ },
+ "model": {
+  "encoder_model.ort": {
+   "size": 20964320,
+   "parts": [
+    {
+     "file": "encoder-0.bin",
+     "size": 20000000,
+     "sha256": "11d275eafa8353adf80e079c16ec13890913d8629f25e0f007c122e462ba9fc4"
+    },
+    {
+     "file": "encoder-1.bin",
+     "size": 964320,
+     "sha256": "fab38b83478e0c971580cfed7c587e7d5cbb2d6690472c9e45e9bc0ce1ea255a"
+    }
+   ]
+  },
+  "decoder_model_merged.ort": {
+   "size": 43612200,
+   "parts": [
+    {
+     "file": "decoder-0.bin",
+     "size": 20000000,
+     "sha256": "d3367e5ae8d39c4704293ab1722bb44bedf4e33d6a348a72ac5eb4623a175518"
+    },
+    {
+     "file": "decoder-1.bin",
+     "size": 20000000,
+     "sha256": "3a891e00db809ba4310eaee0397e2517e2a0809b461c4fcfcc6da19ce3450651"
+    },
+    {
+     "file": "decoder-2.bin",
+     "size": 3612200,
+     "sha256": "918a0878a3f626a181949623a532b9c8a0628dfa3d7708b9cabc4d26a07cc559"
+    }
+   ]
+  },
+  "tokens.txt": {
+   "size": 532090,
+   "parts": [
+    {
+     "file": "tokens-0.bin",
+     "size": 532090,
+     "sha256": "c6e35883ba038f70ceea8b4a21cf79742adbda7e6730cbff27460857e0667a02"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,7 @@
+EfficientDet-Lite0, version 1, reducido a 8 bits. Autor: Google. Licencia Apache 2.0,
+declarada dentro del propio archivo. Entrenado con COCO 2017: 80 clases de objetos.
+
+objetos.tflite es el archivo publicado como efficientdet_lite0.tflite, sin cambios.
+SHA-256: 2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b
+El servidor de Google no era accesible desde el ordenador de desarrollo: se tomó de una
+copia publica en GitHub (schu-lab/Tensorflow-Object-Detection).

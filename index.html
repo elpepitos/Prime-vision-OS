@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>PRIME VISION OS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Realidad mixta en el navegador: cámara, HUD con lecturas medidas y ventanas flotantes." />
+    <!-- connect-src y frame-src son la garantía técnica de privacidad: el navegador bloquea
+         cualquier envío a otro servidor. Solo hay tres excepciones, y ninguna se usa hasta
+         que la persona lo acepta: los reproductores oficiales de YouTube y TikTok, que van
+         en un marco aislado, y la consulta que dice a qué vídeo lleva un enlace corto de
+         TikTok. Un proveedor de IA externo tendrá que añadirse aquí
+         y en _headers, que es la copia que obedecen los workers.
+         El dictado por voz queda fuera de su alcance: lo hace el navegador, no la página. Por
+         eso está apagado hasta que la persona lee a dónde va el audio y lo acepta. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com/vi/; media-src 'self' blob: mediastream: https:; connect-src 'self' blob: https://www.tiktok.com/oembed https://www.googleapis.com/youtube/v3/search https://*.api.radio-browser.info/json/ https://lrclib.net/api/ https://ntfy.sh/; frame-src https://www.youtube-nocookie.com/embed/ https://www.tiktok.com/player/ https://www.tiktok.com/embed/ https://open.spotify.com/embed/; manifest-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Prime Vision" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./css/base.css" />
+    <link rel="stylesheet" href="./css/shell.css" />
+    <link rel="stylesheet" href="./css/modes.css" />
+    <link rel="stylesheet" href="./css/settings.css" />
+    <script src="./src/boot-guard.js"></script>
+    <!-- precarga -->
+    <link rel="modulepreload" href="./src/apps/calculator-engine.js" />
+    <link rel="modulepreload" href="./src/apps/calculator.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/bridge.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/conductor.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/lyrics.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/position.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/service.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/stage.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/timing.js" />
+    <link rel="modulepreload" href="./src/apps/media/channels.js" />
+    <link rel="modulepreload" href="./src/apps/media/desk.js" />
+    <link rel="modulepreload" href="./src/apps/media/library.js" />
+    <link rel="modulepreload" href="./src/apps/music/player.js" />
+    <link rel="modulepreload" href="./src/apps/music/stations.js" />
+    <link rel="modulepreload" href="./src/apps/notes.js" />
+    <link rel="modulepreload" href="./src/apps/spotify.js" />
+    <link rel="modulepreload" href="./src/assistant/contracts.js" />
+    <link rel="modulepreload" href="./src/assistant/orchestrator.js" />
+    <link rel="modulepreload" href="./src/assistant/schema.js" />
+    <link rel="modulepreload" href="./src/assistant/startup-voice.js" />
+    <link rel="modulepreload" href="./src/assistant/status.js" />
+    <link rel="modulepreload" href="./src/assistant/system-tools.js" />
+    <link rel="modulepreload" href="./src/assistant/tool-registry.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/arithmetic.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/clip-voice.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/command-provider.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/ear/ear-files.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/ear/local-ear.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/ear/phrase-detector.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/intents.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/lines.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/said.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/speech-input.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/text.js" />
+    <link rel="modulepreload" href="./src/assistant/voice/voice-session.js" />
+    <link rel="modulepreload" href="./src/camera/camera-service.js" />
+    <link rel="modulepreload" href="./src/camera/device-classifier.js" />
+    <link rel="modulepreload" href="./src/camera/errors.js" />
+    <link rel="modulepreload" href="./src/camera/light-probe.js" />
+    <link rel="modulepreload" href="./src/camera/profiles.js" />
+    <link rel="modulepreload" href="./src/camera/quality-governor.js" />
+    <link rel="modulepreload" href="./src/camera/view.js" />
+    <link rel="modulepreload" href="./src/camera/zoom.js" />
+    <link rel="modulepreload" href="./src/config/apps.js" />
+    <link rel="modulepreload" href="./src/config/brand.js" />
+    <link rel="modulepreload" href="./src/config/modes.js" />
+    <link rel="modulepreload" href="./src/core/benchmark.js" />
+    <link rel="modulepreload" href="./src/core/capabilities.js" />
+    <link rel="modulepreload" href="./src/core/effects-governor.js" />
+    <link rel="modulepreload" href="./src/core/emitter.js" />
+    <link rel="modulepreload" href="./src/core/files.js" />
+    <link rel="modulepreload" href="./src/core/fps-meter.js" />
+    <link rel="modulepreload" href="./src/core/frame-loop.js" />
+    <link rel="modulepreload" href="./src/core/geometry.js" />
+    <link rel="modulepreload" href="./src/core/logger.js" />
+    <link rel="modulepreload" href="./src/core/rotation.js" />
+    <link rel="modulepreload" href="./src/core/settings.js" />
+    <link rel="modulepreload" href="./src/core/sounds.js" />
+    <link rel="modulepreload" href="./src/core/store.js" />
+    <link rel="modulepreload" href="./src/core/wake-lock.js" />
+    <link rel="modulepreload" href="./src/games/estela/engine.js" />
+    <link rel="modulepreload" href="./src/games/estela/estela.js" />
+    <link rel="modulepreload" href="./src/input/dwell.js" />
+    <link rel="modulepreload" href="./src/input/gaze-pointer.js" />
+    <link rel="modulepreload" href="./src/input/stage-gestures.js" />
+    <link rel="modulepreload" href="./src/input/virtual-pointer.js" />
+    <link rel="modulepreload" href="./src/pwa.js" />
+    <link rel="modulepreload" href="./src/sensors/battery.js" />
+    <link rel="modulepreload" href="./src/sensors/head-tracker.js" />
+    <link rel="modulepreload" href="./src/sensors/orientation.js" />
+    <link rel="modulepreload" href="./src/spatial/places.js" />
+    <link rel="modulepreload" href="./src/spatial/projection.js" />
+    <link rel="modulepreload" href="./src/spatial/space.js" />
+    <link rel="modulepreload" href="./src/ui/calibration-panel.js" />
+    <link rel="modulepreload" href="./src/ui/dom.js" />
+    <link rel="modulepreload" href="./src/ui/floating.js" />
+    <link rel="modulepreload" href="./src/ui/gesture-diagnostics.js" />
+    <link rel="modulepreload" href="./src/ui/hand-cutout.js" />
+    <link rel="modulepreload" href="./src/ui/hand-guide.js" />
+    <link rel="modulepreload" href="./src/ui/hand-overlay.js" />
+    <link rel="modulepreload" href="./src/ui/mode-selector.js" />
+    <link rel="modulepreload" href="./src/ui/settings-panel.js" />
+    <link rel="modulepreload" href="./src/ui/shell.js" />
+    <link rel="modulepreload" href="./src/ui/sphere.js" />
+    <link rel="modulepreload" href="./src/ui/start-screen.js" />
+    <link rel="modulepreload" href="./src/ui/toasts.js" />
+    <link rel="modulepreload" href="./src/ui/voice-ui.js" />
+    <link rel="modulepreload" href="./src/vision/analysis-service.js" />
+    <link rel="modulepreload" href="./src/vision/frame-analysis.js" />
+    <link rel="modulepreload" href="./src/vision/hands/gesture-hold.js" />
+    <link rel="modulepreload" href="./src/vision/hands/hand-assets.js" />
+    <link rel="modulepreload" href="./src/vision/hands/hand-controller.js" />
+    <link rel="modulepreload" href="./src/vision/hands/hand-features.js" />
+    <link rel="modulepreload" href="./src/vision/hands/hand-roster.js" />
+    <link rel="modulepreload" href="./src/vision/hands/hand-tracker.js" />
+    <link rel="modulepreload" href="./src/vision/hands/load-governor.js" />
+    <link rel="modulepreload" href="./src/vision/hands/one-euro-filter.js" />
+    <link rel="modulepreload" href="./src/vision/hands/pinch-calibration.js" />
+    <link rel="modulepreload" href="./src/vision/hands/pinch-detector.js" />
+    <link rel="modulepreload" href="./src/vision/hands/pointer-filter.js" />
+    <link rel="modulepreload" href="./src/vision/hands/reach-map.js" />
+    <link rel="modulepreload" href="./src/vision/hands/search-window.js" />
+    <link rel="modulepreload" href="./src/vision/inference-scheduler.js" />
+    <link rel="modulepreload" href="./src/vision/objects/judge.js" />
+    <link rel="modulepreload" href="./src/vision/objects/names.js" />
+    <link rel="modulepreload" href="./src/vision/objects/object-eye.js" />
+    <!-- fin de precarga -->
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <div id="boot" class="boot" role="status"><strong>PRIME VISION OS</strong><span>Cargando</span></div>
+    <noscript>PRIME VISION OS necesita JavaScript para usar la cámara.</noscript>
+    <main id="stage" class="stage">
+      <video id="camera" class="camera" playsinline muted autoplay disablepictureinpicture aria-label="Imagen de la cámara"></video>
+      <div id="backdrop" class="backdrop"></div>
+      <div id="shade" class="shade"></div>
+    </main>
+    <div id="hud" class="hud" hidden></div>
+    <div id="space" class="space"></div>
+    <div id="ui" class="ui"></div>
+    <div id="fixed" class="fixed"></div>
+    <div id="cursor" class="cursor" hidden aria-hidden="true">
+      <i class="cursor-hold"></i>
+      <b class="cursor-dot"></b>
+      <svg viewBox="0 0 60 60"><circle class="cursor-dwell" cx="30" cy="30" r="25" pathLength="1" /></svg>
+      <span class="cursor-label"></span>
+    </div>
+    <div id="safe-probe" class="safe-probe" aria-hidden="true"></div>
+  </body>
+</html>
