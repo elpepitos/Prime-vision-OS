@@ -41,6 +41,8 @@ export class HeatGovernor {
   #changes = [];
   /** De cada tipo de cuenta: lo que tardaba en frío y lo que tarda ahora. */
   #work = new Map();
+  /** Lo dice el propio teléfono: con eso no hay nada que deducir. */
+  #told = null;
 
   get level() {
     return Math.max(this.#level, this.#floor);
@@ -84,6 +86,15 @@ export class HeatGovernor {
     this.#floor = level;
   }
 
+  /**
+   * La temperatura que da iOS: 0 normal, 1 algo caliente, 2 caliente, 3 al límite.
+   * @returns el cambio, o null
+   */
+  report(level, t) {
+    this.#told = level;
+    return level === this.#level ? null : this.#move(level, t, level > this.#level ? 'lo dice iOS' : 'se ha enfriado');
+  }
+
   /** Una cuenta hecha. Solo se comparan entre sí las del mismo tipo. */
   spent(kind, ms) {
     const work = this.#work.get(kind) ?? { cold: Infinity, warm: ms, count: 0, best: [] };
@@ -106,7 +117,7 @@ export class HeatGovernor {
    * @returns {null | { from, to, why }} si ha cambiado
    */
   sample({ t, renderFps, cap = 60 }) {
-    if (renderFps === null) return null;
+    if (renderFps === null || this.#told !== null) return null;
     const halved = cap > 30 && renderFps > 28 && renderFps < 31.5;
     if (renderFps > 48) this.#fullSpeed += 1;
     // Clavado en 30 desde el primer momento es bajo consumo, no calor. Aun así se afloja.

@@ -17,6 +17,11 @@ export class LightProbe {
   /** @returns {number|null} de 0, negro, a 1, blanco */
   read() {
     if (this.#video.readyState < 2 || !this.#video.videoWidth) return null;
+    if (this.#video.refresh) {
+      // Se usa el último cuadro y se pide el siguiente.
+      this.#video.refresh();
+      if (!this.#video.painted) return null;
+    }
     if (!this.#canvas) {
       this.#canvas = Object.assign(document.createElement('canvas'), { width: SIZE.w, height: SIZE.h });
       this.#context = this.#canvas.getContext('2d', { willReadFrequently: true, alpha: false });

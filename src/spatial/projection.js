@@ -14,10 +14,11 @@ export const LENS_FOV = Object.freeze({ ultra: 102, wide: 64, dual: 64, tele: 36
  * El vídeo cubre la pantalla, así que manda el lado que se ve entero.
  * @param tune corrección a mano: con más, las ventanas se mueven más al girar
  */
-export function focalLength({ width, height, videoWidth = 16, videoHeight = 9, lens = 'wide', zoom = 1, tune = 1 }) {
+export function focalLength({ width, height, videoWidth = 16, videoHeight = 9, lens = 'wide', zoom = 1, tune = 1, fov: exact = null }) {
   const scale = Math.max(width / videoWidth, height / videoHeight);
   const shownWidth = videoWidth * scale;
-  const fov = LENS_FOV[lens] ?? LENS_FOV.unknown;
+  // La app de iPhone lo sabe con exactitud; el navegador, no.
+  const fov = exact ?? LENS_FOV[lens] ?? LENS_FOV.unknown;
   return (shownWidth / 2 / Math.tan((fov / 2) * RAD)) * zoom * tune;
 }
 
