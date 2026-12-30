@@ -10,7 +10,10 @@ const LINGER_MS = 1600;
 /** Se espera un poco a que el reproductor diga la duración: es el mejor filtro. */
 const SETTLE_MS = 700;
 const REACTION_MS = 180;
-const OFFSET_LIMIT = 15_000;
+/** Un videoclip puede traer más de un minuto de historia antes de la canción. */
+const OFFSET_LIMIT = 120_000;
+/** Hasta dónde se busca la entrada de la voz en un vídeo que no dura lo que la canción. */
+const INTRO_MS = 60_000;
 export const OFFSETS_KEY = 'pvos.letra-ajustes';
 const RETRY_MS = 20_000;
 /** Con menos silencio que esto, es la misma sesión de música: si la persona apagó las letras, siguen apagadas. */
@@ -23,7 +26,8 @@ const keyOf = (track) => `${track.artist ?? ''}|${track.title}`.toLowerCase();
  * Quien lleva la batuta: mira qué suena, busca su letra, sabe por dónde va y reparte.
  *
  * @param sources funciones que devuelven lo que suena ahora o null:
- *   { id, title, artist, duration, position, measuredAt, playing, loose, auto } en ms
+ *   { id, title, artist, duration, position, measuredAt, playing, loose, auto } en ms.
+ *   `auto`: true si es música seguro; 'check' si puede no serlo y antes hay que ver si tiene letra
  * @param onStart (lo que suena) => void cuando empieza a sonar algo tras un rato en silencio
  */
 export function createConductor({ stage, finder, sources, settings, storage = null, now = () => performance.now(), visible = () => true, onChange = () => {}, onStart = () => {}, log = null }) {
@@ -40,6 +44,7 @@ export function createConductor({ stage, finder, sources, settings, storage = nu
   let shownKeys = '';
   let quietAt = -Infinity;
   let sungAt = -Infinity;
+  let doubt = null;
 
   function set(patch) {
     const next = { ...state, ...patch };
@@ -117,7 +122,21 @@ export function createConductor({ stage, finder, sources, settings, storage = nu
     } else if (quietAt !== null) {
       const rested = t - quietAt > SILENCE_MS;
       quietAt = null;
-      if (rested && playing.auto) onStart(playing);
+      if (rested && playing.auto === true) onStart(playing);
+      else if (rested && playing.auto === 'check') doubt = playing.id;
+    }
+    if (doubt && playing?.id === doubt && playing.playing && playing.duration > 0) resolve(playing);
+  }
+
+  /** Un vídeo cualquiera: solo se encienden las letras si alguien publicó la suya. */
+  async function resolve(playing) {
+    doubt = null;
+    if (settings.get('lyrics') || !settings.get('lyricsAuto')) return;
+    try {
+      const found = await finder.find({ title: playing.title, artist: playing.artist, durationMs: playing.duration, loose: true });
+      if (found && !found.approx && current()?.id === playing.id) onStart(playing);
+    } catch {
+      // Sin red no se sabe; al siguiente se vuelve a mirar.
     }
   }
 
@@ -202,9 +221,11 @@ export function createConductor({ stage, finder, sources, settings, storage = nu
         onChange(state);
         return { started: true };
       }
-      const at = nearestLine(lines, position);
-      if (at < 0) throw new Error('Todavía no hay letra que ajustar');
       const base = position - offset;
+      // Un vídeo con introducción: lo que empieza ahora es la primera línea, no la más cercana.
+      const intro = state.approx && !offset && lines.length > 0 && base < lines[0].t + INTRO_MS;
+      const at = intro ? 0 : nearestLine(lines, position);
+      if (at < 0) throw new Error('Todavía no hay letra que ajustar');
       offset = Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round((lines[at].t + REACTION_MS - base) / 10) * 10));
       keepOffset();
       onChange(state);

@@ -87,6 +87,9 @@ const DIALECTS = {
 
 const status = (code, names) => (names[code] ? { status: names[code] } : {});
 
+/** Qué suena y por dónde va, en milisegundos. Es lo que necesita quien pone la letra. */
+export const trackOf = ({ item, title, author, time, duration, measuredAt }) => (item ? { id: item.id, title, artist: author, duration: duration * 1000, position: time * 1000, measuredAt } : null);
+
 /**
  * @param onChange (estado) => void
  * @returns reproductor con `load`, `play`, `pause`, `mute`, `unmute`, `seek` y `skip`
@@ -180,8 +183,12 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
 
   const running = () => ['playing', 'loading'].includes(state.status);
 
-  /** @returns {Promise<"playing"|"silent"|"touch"|"failed">} */
-  async function play() {
+  /**
+   * @param silently si no le dejan sonar, sigue en silencio. Sin eso se queda en su botón de
+   *   reproducir: un toque ahí arranca con sonido, que es lo que hace falta para la música
+   * @returns {Promise<"playing"|"silent"|"touch"|"failed">}
+   */
+  async function play({ silently = true } = {}) {
     const { item } = state;
     if (!item) return 'failed';
     await until(() => state.ready || state.error, 8000);
@@ -207,6 +214,15 @@ export function createPlayer(site, { onChange = () => {}, scope = window, wait =
     // Cargando con mala red no es una negativa: se le da más tiempo.
     if (state.status === 'loading' && !refused && (await until(() => state.status === 'playing' || refused, TRY_MS))) {
       if (state.status === 'playing') return state.muted ? 'silent' : 'playing';
+    }
+    if (!silently) {
+      if (state.status === 'loading' && !refused && (await until(() => state.status !== 'loading' || refused || state.error, TRY_MS * 3)) && state.item === item) {
+        if (state.error) return 'failed';
+        if (state.status === 'playing') return 'playing';
+      }
+      if (state.item !== item) return 'failed';
+      trials.refused += 1;
+      return 'touch';
     }
     post(dialect.orders.mute);
     set({ muted: true });

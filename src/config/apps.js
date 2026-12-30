@@ -64,8 +64,8 @@ export const APPS = Object.freeze([
     id: 'cantani',
     name: 'Cantani',
     icon: 'lyrics',
-    size: { w: 360, h: 268 },
-    compact: { w: 384, h: 206 },
+    size: { w: 412, h: 250 },
+    compact: { w: 408, h: 208 },
     load: () => import('../apps/cantani.js'),
   },
   {

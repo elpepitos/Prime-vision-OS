@@ -2,7 +2,7 @@ import { button, h, icon, setIcon } from '../../ui/dom.js';
 import { CHANNELS } from './channels.js';
 import { createLibrary } from './library.js';
 import { expandShort, parseLink, SITES } from './links.js';
-import { createPlayer } from './players.js';
+import { createPlayer, trackOf } from './players.js';
 import { looksLikeKey, searchYouTube } from './search.js';
 
 /** Tamaño al que se dibuja cada reproductor antes de encajarlo en la ventana. */
@@ -334,7 +334,9 @@ export function mountMedia(site, host, { storage, settings, media, toast, desk =
   const off = media.register(site, {
     control,
     get state() {
-      return player && current ? { status: player.state.status, muted: player.state.muted, trials: player.trials, error: player.state.error } : null;
+      if (!player || !current) return null;
+      const { status, muted, error } = player.state;
+      return { status, muted, trials: player.trials, error, track: trackOf(player.state) };
     },
   });
   return () => {

@@ -869,7 +869,8 @@ function boot() {
       battery: battery.read(),
       lowPower,
       game: game.active ? game.state : null,
-      media: media.state(),
+      // Sin el título: el diagnóstico se copia y se manda.
+      media: (({ track, ...rest }) => rest)(media.state() ?? { app: null }),
       voice: { state: voice.state, mic: voice.micOpen, input: speechIn.supported, output: startupVoice.supported },
       ear: { ...store.get().ear, supported: ear.supported, ...ear.stats },
       dictating: store.get().dictating,

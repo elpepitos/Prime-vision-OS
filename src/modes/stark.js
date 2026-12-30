@@ -200,7 +200,8 @@ export function createMode(ctx) {
     const { speed } = ctx.head;
     const turning = pose ? Math.hypot(speed.yaw, speed.pitch) > 9 : analysis?.motion.status !== 'ok';
     const center = { x: 0.44, y: 0.4, w: 0.12, h: 0.2 };
-    const blocked = turning || judging || t - born < BOOT_MS + 400 || hands.some((hand) => hand.pinching) || coveredByHand(center, hands, ctx.getStage());
+    // Mirar antes de que esté cargado gastaba los dos intentos en nada.
+    const blocked = ctx.eye.status !== 'ready' || turning || judging || t - born < BOOT_MS + 400 || hands.some((hand) => hand.pinching) || coveredByHand(center, hands, ctx.getStage());
     const { progress: now, fresh } = dwell.update(t, pose, blocked);
     if (now === 0 && !fresh) {
       if (progress > 0) watching += 1;

@@ -1,7 +1,7 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com/vi/; media-src 'self' blob: mediastream: https:; connect-src 'self' blob: https://www.tiktok.com/oembed https://www.googleapis.com/youtube/v3/search https://*.api.radio-browser.info/json/ https://lrclib.net/api/ https://ntfy.sh/; frame-src https://www.youtube-nocookie.com/embed/ https://www.tiktok.com/player/ https://www.tiktok.com/embed/ https://open.spotify.com/embed/; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com/vi/; media-src 'self' blob: mediastream: https:; connect-src 'self' blob: https://www.tiktok.com/oembed https://www.googleapis.com/youtube/v3/search https://www.googleapis.com/youtube/v3/videos https://www.theaudiodb.com/api/v1/json/123/searchtrack.php https://www.wikidata.org/w/api.php https://*.api.radio-browser.info/json/ https://lrclib.net/api/ https://ntfy.sh/; frame-src https://www.youtube-nocookie.com/embed/ https://www.tiktok.com/player/ https://www.tiktok.com/embed/ https://open.spotify.com/embed/; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Permissions-Policy: camera=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self), microphone=(self), geolocation=()
 
 /sw.js

@@ -82,6 +82,8 @@ export const SCHEMA = Object.freeze({
   // Cantani: letras por el aire. Lo primero dice si se ven; lo segundo, si puede buscarlas fuera.
   lyrics: { type: 'boolean', initial: false },
   lyricsAllowed: { type: 'boolean', initial: false },
+  /** Poner canciones: pregunta en qué vídeo están y las pone YouTube. */
+  songsAllowed: { type: 'boolean', initial: false },
   /** Se enciende solo cuando empieza a sonar algo. */
   lyricsAuto: { type: 'boolean', initial: true },
   lyricsColor: { type: 'enum', initial: 'white', options: ['white', 'blue', 'pink', 'green', 'amber'] },

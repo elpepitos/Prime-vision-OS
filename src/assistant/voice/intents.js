@@ -307,6 +307,14 @@ const IN_YOUTUBE = new RegExp(`^${ASK_PLAY}(?: (?:un |el |los )?(?:video|videos|
 const YOUTUBE_FIRST = new RegExp(`^(?:${ASK_PLAY} )?(?:en )?(?:youtube|you tube)(?: y)?(?: (?:busca|pon|de|con))+ (.+)$`);
 const SOMETHING = new RegExp(`^${ASK_PLAY}(?: (?:un |el |los |la |las )?(?:video|videos|canal|musica|radio|emisora|algo|un poco|canciones))*(?: (?:de|a|del|un|una|unas|el|la))? (.+)$`);
 
+/** «Pon la canción…», «pon el tema…»: dicho así no puede ser otra cosa. */
+const SONG_WORD = /^(?:(?:pon|ponme|poner|reproduce|reproduceme|toca|tocame|canta|cantame|busca|buscame|quiero(?: oir| escuchar)?|vamos a (?:oir|escuchar)) )?(?:la |el |una |un |esa |otra )?(?:cancion|tema|rola) (?:que se llama |llamad[ao] |titulad[ao] |de )?(.+)$/;
+/** «Pon música de Fulano»: lo suyo, no la radio. */
+const MUSIC_BY = /^(?:pon|ponme|poner|reproduce|toca|quiero(?: oir| escuchar)?) (?:algo|algo de musica|musica|canciones|un poco|una cancion|lo nuevo|bachata|salsa|merengue|reggaeton|regueton|dembow|rap|trap|rock|baladas?) de (.+)$/;
+/** Sin decir «canción», solo si nada más lo entiende. */
+const SONG_LOOSE = /^(?:(?:pon|ponme|reproduce|reproduceme) (?=.+ (?:de|por) .)|(?:toca|tocame|canta|cantame|quiero (?:oir|escuchar)|vamos a (?:oir|escuchar)) (?!algo\b))(.{4,})$/;
+const song = (text) => act('song', 'cantani.play', { song: text.trim() });
+
 /** Algo que ver o que oír, con nombre: un canal, un estilo de música o una búsqueda. */
 function parsePlay(clean) {
   const asked = (IN_YOUTUBE.exec(clean) ?? YOUTUBE_FIRST.exec(clean))?.[1];
@@ -314,6 +322,10 @@ function parsePlay(clean) {
     const channel = channelNamed(asked);
     return channel ? act('youtube.play', 'youtube.play', { list: channel.id }) : act('youtube.search', 'youtube.search', { query: asked });
   }
+  const titled = SONG_WORD.exec(clean)?.[1];
+  if (titled && !genreNamed(titled)) return song(titled);
+  const by = MUSIC_BY.exec(clean)?.[1];
+  if (by && !genreNamed(by) && !channelNamed(by)) return song(by);
   const named = SOMETHING.exec(clean)?.[1];
   if (!named) return null;
   const genre = genreNamed(named);
@@ -322,8 +334,16 @@ function parsePlay(clean) {
   return channel ? act('youtube.play', 'youtube.play', { list: channel.id }) : null;
 }
 
-/** Una sola orden, ya normalizada. */
+/** Una sola orden, ya normalizada. Si nada la entiende y suena a título, es una canción. */
 function parseOne(clean) {
+  const known = parseKnown(clean);
+  if (known || !clean) return known;
+  const title = SONG_LOOSE.exec(clean)?.[1];
+  // «Pon el modo de estar» es una orden mal oída, no un bolero.
+  return title && find(clean.split(' '), OBJECT_LIST, new Set()).every((item) => item.common) ? song(title) : null;
+}
+
+function parseKnown(clean) {
   if (!clean) return null;
   for (const [pattern, build] of PHRASES) {
     const match = pattern.exec(clean);
@@ -462,6 +482,7 @@ export function bestCommand(alternatives) {
 export const EXAMPLES = Object.freeze([
   `Activa el modo ${BRAND.modeNames.stark}`,
   'Abre la calculadora',
+  'Pon la canción… y su artista',
   'Oculta todo',
   'Sal',
   'Pon la cámara en 0,5',

@@ -1,6 +1,7 @@
 import { BRAND } from '../../config/brand.js';
 import { createBridge } from './bridge.js';
 import { createConductor } from './conductor.js';
+import { createJukebox } from './jukebox.js';
 import { createLyricsFinder } from './lyrics.js';
 import { createLyricStage } from './stage.js';
 
@@ -40,16 +41,24 @@ export function createCantani({ space, getStage, getWindows, getSlots, isStill, 
     const [artist, title] = item.title.includes(' - ') ? item.title.split(/\s+-\s+/, 2) : ['', item.title];
     return { id: `propia:${item.id}`, title, artist, duration: music.duration * 1000, position: music.time * 1000, measuredAt: null, playing: status === 'playing', loose: false, auto: true };
   };
+  /** Lo que suena en un reproductor de YouTube: el de Cantani o el de su propia ventana. */
   const video = () => {
-    const state = media.state();
-    if (state?.app !== 'youtube' || !state.title) return null;
-    return { id: `youtube:${state.title}`, title: state.title, artist: state.author ?? '', duration: state.duration * 1000, position: state.time * 1000, measuredAt: state.measuredAt, playing: state.status === 'playing', loose: true, auto: false };
+    const { app, status, track } = media.state() ?? {};
+    if (!['cantani', 'youtube'].includes(app) || !track) return null;
+    const known = track.song ?? jukebox.songOf(track.id);
+    if (!known && !track.title) return null;
+    const { duration, position, measuredAt } = track;
+    const base = { id: `youtube:${track.id}`, duration, position, measuredAt, playing: status === 'playing' };
+    if (!known) return { ...base, title: track.title, artist: track.artist ?? '', loose: true, auto: 'check' };
+    return { ...base, title: known.title, artist: known.artist, loose: !known.duration || Math.abs(duration / 1000 - known.duration) > 3, auto: true };
   };
 
+  const finder = createLyricsFinder({ storage, request, client: `${BRAND.product.replace(/ /g, '-')}/${BRAND.version}` });
+  const jukebox = createJukebox({ finder, request, storage, getKey: () => settings.get('youtubeKey'), log });
   const bridge = createBridge({ ...(makeStream ? { makeStream } : {}), onChange: tell, log });
   const conductor = createConductor({
     stage: createLyricStage({ space, getStage, getSlots, getObstacle, isStill }),
-    finder: createLyricsFinder({ storage, request, client: `${BRAND.product.replace(/ /g, '-')}/${BRAND.version}` }),
+    finder,
     sources: [ownSong, video, () => bridge.source()],
     settings,
     storage,
@@ -73,6 +82,7 @@ export function createCantani({ space, getStage, getWindows, getSlots, isStill, 
   link();
 
   return {
+    jukebox,
     get state() {
       return { ...conductor.state, on: settings.get('lyrics'), laptop: bridge.status, heard: bridge.heard };
     },

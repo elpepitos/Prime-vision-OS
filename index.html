@@ -15,7 +15,7 @@
          eso está apagado hasta que la persona lee a dónde va el audio y lo acepta. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com/vi/; media-src 'self' blob: mediastream: https:; connect-src 'self' blob: https://www.tiktok.com/oembed https://www.googleapis.com/youtube/v3/search https://*.api.radio-browser.info/json/ https://lrclib.net/api/ https://ntfy.sh/; frame-src https://www.youtube-nocookie.com/embed/ https://www.tiktok.com/player/ https://www.tiktok.com/embed/ https://open.spotify.com/embed/; manifest-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com/vi/; media-src 'self' blob: mediastream: https:; connect-src 'self' blob: https://www.tiktok.com/oembed https://www.googleapis.com/youtube/v3/search https://www.googleapis.com/youtube/v3/videos https://www.theaudiodb.com/api/v1/json/123/searchtrack.php https://www.wikidata.org/w/api.php https://*.api.radio-browser.info/json/ https://lrclib.net/api/ https://ntfy.sh/; frame-src https://www.youtube-nocookie.com/embed/ https://www.tiktok.com/player/ https://www.tiktok.com/embed/ https://open.spotify.com/embed/; manifest-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#000000" />
@@ -38,6 +38,7 @@
     <link rel="modulepreload" href="./src/apps/calculator.js" />
     <link rel="modulepreload" href="./src/apps/cantani/bridge.js" />
     <link rel="modulepreload" href="./src/apps/cantani/conductor.js" />
+    <link rel="modulepreload" href="./src/apps/cantani/jukebox.js" />
     <link rel="modulepreload" href="./src/apps/cantani/lyrics.js" />
     <link rel="modulepreload" href="./src/apps/cantani/position.js" />
     <link rel="modulepreload" href="./src/apps/cantani/service.js" />
@@ -46,6 +47,8 @@
     <link rel="modulepreload" href="./src/apps/media/channels.js" />
     <link rel="modulepreload" href="./src/apps/media/desk.js" />
     <link rel="modulepreload" href="./src/apps/media/library.js" />
+    <link rel="modulepreload" href="./src/apps/media/links.js" />
+    <link rel="modulepreload" href="./src/apps/media/search.js" />
     <link rel="modulepreload" href="./src/apps/music/player.js" />
     <link rel="modulepreload" href="./src/apps/music/stations.js" />
     <link rel="modulepreload" href="./src/apps/notes.js" />

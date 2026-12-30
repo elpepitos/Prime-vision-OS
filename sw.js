@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = 'c885aac3d80f';
+const VERSION = '7d654f7f4c03';
 const FILES = [
   './',
   './css/base.css',
@@ -25,6 +25,8 @@ const FILES = [
   './src/apps/cantani.js',
   './src/apps/cantani/bridge.js',
   './src/apps/cantani/conductor.js',
+  './src/apps/cantani/deck.js',
+  './src/apps/cantani/jukebox.js',
   './src/apps/cantani/lyrics.js',
   './src/apps/cantani/position.js',
   './src/apps/cantani/service.js',

@@ -97,6 +97,7 @@ const CONFIRM = {
   'lyrics.on': (_, { value }) => (!value?.visible ? null : value.song ? L.lyrics.on : L.lyrics.waiting),
   'lyrics.off': (_, { value }) => (value?.visible === false ? L.lyrics.off : null),
   'lyrics.follow': ({ args }, { value }) => (value?.following ? both(`Busco la letra de ${args.query}. Di «empieza ahora» justo cuando entre la voz.`, L.lyrics.follow) : null),
+  song: (_, { value }, pick) => ({ playing: () => both(`Suena ${value.title}.`, pick(L.music)), touch: () => L.media.touch, consent: () => L.onScreen, missing: () => both('No sé en qué vídeo está. En la ventana tiene cómo encontrarla.', L.onScreen) })[value?.outcome]?.() ?? null,
   'lyrics.sync': (_, { value }) => (value?.started ? L.lyrics.started : L.lyrics.synced),
   'lyrics.nudge': ({ args }) => L.lyrics[args.direction],
   'lyrics.color': () => L.lyrics.color,
@@ -168,7 +169,7 @@ const CONFIRM = {
 
 /** De qué se puede hacer una ironía. Lo demás se confirma y ya. */
 const WIT_TOPIC = {
-  'app.open': ({ args }) => args.app, music: () => 'music', 'lyrics.on': () => 'cantani', note: () => 'noted', 'ui.hide': () => 'hidden', 'windows.closeAll': () => 'windowsClosed',
+  'app.open': ({ args }) => args.app, music: () => 'music', song: () => 'music', 'lyrics.on': () => 'cantani', note: () => 'noted', 'ui.hide': () => 'hidden', 'windows.closeAll': () => 'windowsClosed',
   mode: ({ args }) => args.mode, time: () => 'time', 'compass.on': () => 'heading', 'windows.move': () => 'windowMoved', 'windows.pin': () => 'windowPinned', 'torch.on': () => 'torch', 'windows.larger': () => 'windowLarger',
   'windows.restore': () => 'any', gather: () => 'any', 'text.more': () => 'any', home: () => 'any', 'settings.open': () => 'any',
 };
@@ -177,7 +178,7 @@ const MODE_VERB = {
   mode: 'cambiar de modo', 'ui.hide': 'ocultar la interfaz', 'ui.show': 'mostrar la interfaz', 'modes.show': 'mostrar los modos',
   'power.on': 'activar el ahorro', 'power.off': 'quitar el ahorro', 'app.open': 'abrir esa ventana', 'app.close': 'cerrar esa ventana',
   'windows.closeAll': 'cerrar todas las ventanas', 'camera.off': 'detener la cámara', 'camera.on': 'encender la cámara', note: 'guardar la nota',
-  'compass.on': 'mostrar la brújula', 'windows.move': 'mover la ventana', view: 'cambiar la cámara', home: 'ir a Inicio', exit: 'salir', 'game.start': 'empezar el juego', 'game.stop': 'parar el juego', music: 'poner música', 'lyrics.on': 'poner la letra', 'lyrics.off': 'quitar la letra', 'lyrics.follow': 'buscar esa letra', 'youtube.search': 'buscar en YouTube', dictate: 'abrir el dictado',
+  'compass.on': 'mostrar la brújula', 'windows.move': 'mover la ventana', view: 'cambiar la cámara', home: 'ir a Inicio', exit: 'salir', 'game.start': 'empezar el juego', 'game.stop': 'parar el juego', music: 'poner música', song: 'poner esa canción', 'lyrics.on': 'poner la letra', 'lyrics.off': 'quitar la letra', 'lyrics.follow': 'buscar esa letra', 'youtube.search': 'buscar en YouTube', dictate: 'abrir el dictado',
 };
 
 /** Solo cifras leídas en ese momento. Lo que no se ha medido no se menciona. */

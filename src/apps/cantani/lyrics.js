@@ -237,6 +237,11 @@ export function createLyricsFinder({ storage = null, request = (url, options) =>
   }
 
   return {
+    /** Fichas con letra a tiempo para lo que se pide: solo sirven para saber qué canción es. */
+    async names(query, { signal } = {}) {
+      const found = await ask('search', query, signal);
+      return Array.isArray(found) ? found.filter((item) => synced(item) || item.hasWordSync) : [];
+    },
     /** @returns {Promise<{ lines, words, approx, title, artist } | null>} null si no la tiene nadie */
     async find(track, { signal } = {}) {
       const key = `v${CACHE_VERSION}|${norm(track.artist)}|${norm(track.title)}|${Math.round((track.durationMs || 0) / 5000)}`;

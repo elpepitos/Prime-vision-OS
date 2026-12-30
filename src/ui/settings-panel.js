@@ -306,9 +306,14 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
         heading('Conexiones con otras empresas'),
         toggle('spotifyAllowed', 'Spotify', 'Spotify recibe tu dirección de internet y qué abres aquí'),
         toggle('lyricsAllowed', 'Letras de canciones', 'lrclib.net recibe tu dirección de internet y el título de lo que suena'),
+        toggle('songsAllowed', 'Canciones de Cantani', 'Para encontrar cada canción, lrclib.net, TheAudioDB y Wikidata reciben tu dirección de internet y su título. La pone YouTube, que es de Google'),
         toggle('radioAllowed', 'Radio', 'El directorio radio-browser.info y la emisora que pongas reciben tu dirección de internet'),
         toggle('youtubeAllowed', 'YouTube', 'Google recibe tu dirección de internet y qué vídeos ves aquí. No recibe la cámara ni el micrófono'),
         toggle('tiktokAllowed', 'TikTok', 'Lo mismo, con TikTok. También se le pregunta a qué vídeo lleva cada enlace corto'),
+        action('Conectar Cantani con una laptop', () => {
+          close();
+          run('cantani.pair');
+        }),
         heading('Tus datos'),
         action('Copiar diagnóstico', () => run('system.copy_diagnostics')),
         careful(action('Volver a los ajustes iniciales', () => {

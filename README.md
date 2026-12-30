@@ -1,6 +1,6 @@
 # PRIME VISION OS
 
-Realidad mixta en el navegador del iPhone, para un visor casero. Versión 0.8.1 Alpha.
+Realidad mixta en el navegador del iPhone, para un visor casero. Versión 0.8.2 Alpha.
 
 **Abrir en Safari: https://elpepitos.github.io/Prime-vision-OS/**
 

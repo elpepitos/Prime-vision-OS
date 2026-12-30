@@ -356,6 +356,24 @@ export function registerSystemTools(tools, app) {
   });
 
   tools.register({
+    name: 'cantani.play',
+    title: 'Poner una canción con su letra',
+    description: 'La busca, la pone en el reproductor de Cantani y su letra flota por la habitación.',
+    parameters: object({ song: { type: 'string' } }),
+    run: async ({ song }) => (await openApp('cantani')).put(song),
+  });
+
+  tools.register({
+    name: 'cantani.pair',
+    title: 'Conectar Cantani con la laptop',
+    description: 'Opcional: la letra de lo que suene en Spotify en la laptop.',
+    run: async () => {
+      (await openApp('cantani')).open('laptop');
+      return { opened: true };
+    },
+  });
+
+  tools.register({
     name: 'lyrics.sync',
     title: 'La letra empieza ahora',
     description: 'Ajusta la letra: la línea más cercana empieza en este momento.',

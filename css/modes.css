@@ -1267,11 +1267,6 @@
   text-align: center;
 }
 
-.cantani-page.is-consent .icon {
-  width: 34px;
-  height: 34px;
-}
-
 .cantani-head,
 .cantani-row,
 .cantani-foot {
@@ -1315,81 +1310,93 @@
   line-height: 1.35;
 }
 
-/* Interruptor grande: con la mirada no se acierta a uno pequeño. */
-.cantani-power {
-  flex: none;
-  width: 74px;
-  height: 44px;
-  padding: 4px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--fill-strong);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 0.2s;
-}
-
-.cantani-power i {
-  display: block;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
-  transition: transform 0.24s var(--ease);
-}
-
-.cantani-power[aria-checked='true'] {
+.btn.cantani-power[aria-checked='true'] {
   background: #7a46e8;
 }
 
-.cantani-power[aria-checked='true'] i {
-  transform: translateX(30px);
-}
-
-.cantani-shift {
-  min-width: 4.6em;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.cantani-row > .btn:last-child {
-  margin-left: auto;
-}
-
-.cantani-colors {
-  display: flex;
-  flex: 1;
-  gap: 2px;
-}
-
-.cantani-color {
-  width: 34px;
-  height: 42px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.cantani-color::before {
+/* El color de lo cantado, en un solo botón que va pasando. */
+.btn.cantani-color::before {
   content: '';
   display: block;
   width: 22px;
   height: 22px;
-  margin: auto;
   border-radius: 50%;
   background: var(--dot);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9);
 }
 
-.cantani-color[aria-pressed='true']::before {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
+/* Lo que suena: el vídeo a un lado y, al otro, qué es y cómo va. */
+.cantani-page.is-main {
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: stretch;
+  column-gap: 14px;
 }
 
-.cantani-foot .is-linked {
-  background: #7a46e8;
+.cantani-page.is-main.has-video {
+  grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+}
+
+.cantani-screen {
+  min-height: 0;
+  border-radius: 16px;
+}
+
+.is-main .cantani-song {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: center;
+  gap: 4px;
+}
+
+.is-main .cantani-status {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.is-main .cantani-foot {
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.cantani-tuning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.cantani-tuning .btn:last-child {
+  padding: 0 14px;
+  background: var(--fill);
+}
+
+/* Tres salidas del mismo peso, en una fila. */
+.cantani-row.is-choice .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 10px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cantani-row.is-choice .btn-primary {
+  color: #111;
+}
+
+.cantani-page .media-steps a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.cantani-page.is-find {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-content: start;
+}
+
+.cantani-list {
+  min-height: 0;
+  overflow: hidden auto;
 }
 
 .cantani-field {
