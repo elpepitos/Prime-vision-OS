@@ -247,7 +247,7 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Solo en el ensayo: qué dice la página y cómo se ve, para comprobarlo sin iPhone.
     func words(id: String, done: @escaping (Payload) -> Void) {
         guard let web = pages[id]?.web else { return done(["ok": false]) }
-        web.callAsyncJavaScript("return { ok: true, href: location.href, text: document.body.innerText.slice(0, 900), links: [...document.querySelectorAll('a,button,[role=button]')].map((e) => `${e.innerText.trim()} -> ${e.href ?? ''}`).slice(0, 14), width: innerWidth, screen: [screen.width, screen.height], touch: navigator.maxTouchPoints, ua: navigator.userAgent }", arguments: [:], in: nil, in: .defaultClient) { result in
+        web.callAsyncJavaScript("return { ok: true, href: location.href, text: document.body.innerText.slice(0, 900), links: [...document.querySelectorAll('a,button,[role=button]')].map((e) => `${e.innerText.trim()} -> ${e.href ?? ''}`).slice(0, 14), spots: [...document.querySelectorAll('a,button,[role=button],input')].slice(0, 14).map((e) => { const r = e.getBoundingClientRect(); return [(e.innerText || e.type || '').trim().slice(0, 40), (r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight]; }), width: innerWidth, screen: [screen.width, screen.height], touch: navigator.maxTouchPoints, ua: navigator.userAgent }", arguments: [:], in: nil, in: .defaultClient) { result in
             done((try? result.get()) as? Payload ?? ["ok": false])
         }
     }
