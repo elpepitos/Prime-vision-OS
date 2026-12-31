@@ -305,7 +305,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "minutes": short(Date().timeIntervalSince(startedAt) / 60),
             "camera": short(fps), "hands": short(read.hz), "handMs": short(read.ms), "handError": hands.failure ?? "",
-            "shownAfter": short(pipeline?.delay() ?? 0), "handsSlow": hands.slow,
+            "shownAfter": short(pipeline?.delay() ?? 0), "handsSlow": hands.slow, "handDrift": (hands.check.drift * 1000).rounded() / 1000, "handCrop": hands.check.crop,
             "screen": view.window?.windowScene?.interfaceOrientation.rawValue ?? 0,
             "memory": PhoneState.memory.rounded(), "ear": ear.status, "crashes": crashes,
         ])

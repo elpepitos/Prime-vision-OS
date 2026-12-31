@@ -69,11 +69,19 @@ final class HandFinder {
     private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
 
     var count = 2
+    /// Enseñar una mano a la primera. Solo para medir.
+    var quick = false
     private var tracks: [Track] = []
     private var born = 0
     private var lookedAt = -10.0
     private let whole = VNDetectHumanHandPoseRequest()
     private let crops = [VNDetectHumanHandPoseRequest(), VNDetectHumanHandPoseRequest()]
+    private let cutter = Cutter()
+    /// Lo que se apartan los puntos del recorte de los de la imagen entera, en palmas. Cuando se
+    /// miran las dos en la misma imagen se comparan: si no coinciden, el recorte no es de fiar.
+    private(set) var drift = 0.0
+    private var compared = 0
+    var trusted: Bool { compared < 4 || drift < 0.14 }
 
     init() {
         for request in [whole] + crops {
@@ -92,32 +100,44 @@ final class HandFinder {
         lookedAt = -10
     }
 
-    /// - Parameters:
-    ///   - ratio: ancho entre alto de la imagen ya derecha.
-    ///   - now: segundos, con cualquier origen.
-    func find(_ handler: VNImageRequestHandler, ratio: Double, now: Double) throws -> [Hand] {
+    /// - Parameter now: segundos, con cualquier origen.
+    func find(_ picture: Picture, now: Double) throws -> [Hand] {
+        let ratio = picture.ratio
         var found: [Hand] = []
         var cut = false
-        if !tracks.isEmpty {
-            let requests = zip(tracks, crops).map { track, request in
-                request.regionOfInterest = Self.around(track, ratio: ratio)
-                return request
+        if !tracks.isEmpty, trusted {
+            for (slot, (track, request)) in zip(tracks, crops).enumerated() {
+                guard let (handler, region) = picture.part(Self.around(track, ratio: ratio), in: cutter, slot: slot) else { continue }
+                try handler.perform([request])
+                let seen = (request.results ?? []).compactMap { Self.read($0, in: region) }
+                // Dedos pegados al borde del recorte: la mano se ha abierto o ha corrido más que él,
+                // y lo que queda fuera se inventa dentro. Hay que mirar la imagen entera.
+                cut = cut || seen.contains { Self.touches($0, region) }
+                found += seen
             }
-            try handler.perform(requests)
-            found = requests.flatMap { request in (request.results ?? []).compactMap { Self.read($0, in: request.regionOfInterest) } }
-            // Dedos pegados al borde del recorte: la mano se ha abierto o ha corrido más que él, y
-            // lo que queda fuera se inventa dentro. Hay que mirar la imagen entera.
-            cut = requests.contains { request in found.contains { Self.touches($0, request.regionOfInterest) } }
         }
         let lost = Self.unique(found, ratio: ratio).count < tracks.count
         if tracks.isEmpty || lost || cut || (tracks.count < count && now - lookedAt > Self.lookAround) {
             lookedAt = now
-            try handler.perform([whole])
+            try picture.whole().perform([whole])
             let all = (whole.results ?? []).compactMap { Self.read($0, in: Self.all) }
+            if !cut { compare(found, with: all, ratio: ratio) }
             found = cut && !all.isEmpty ? all : found + all
         }
         follow(Self.unique(found, ratio: ratio), ratio: ratio)
         return tracks.filter { $0.missed == 0 && $0.shown }.map(\.hand)
+    }
+
+    /// La misma mano, por los dos caminos y en la misma imagen: tiene que caer en el mismo sitio.
+    private func compare(_ near: [Hand], with all: [Hand], ratio: Double) {
+        for hand in near {
+            guard let other = all.first(where: { $0.left == hand.left && Self.same($0, hand, ratio: ratio) }) else { continue }
+            let size = other.palm(ratio).size
+            let gaps = (0..<21).filter { hand.points[$0].sure > 0.4 && other.points[$0].sure > 0.4 }.map { hypot((hand.points[$0].x - other.points[$0].x) * ratio, hand.points[$0].y - other.points[$0].y) / size }.sorted()
+            guard gaps.count > 8 else { continue }
+            compared += 1
+            drift += (gaps[gaps.count / 2] - drift) * (compared < 4 ? 1 / Double(compared) : 0.15)
+        }
     }
 
     /// Alguna yema a menos del 4 % del borde del recorte, si ese borde no es el de la imagen.
@@ -125,9 +145,9 @@ final class HandFinder {
         let (x, y) = (region.width * 0.04, region.height * 0.04)
         return [4, 8, 12, 16, 20].contains { i in
             let p = hand.points[i]
-            guard p.sure > 0.1, region.insetBy(dx: -x, dy: -y).contains(CGPoint(x: p.x, y: 1 - p.y)) else { return false }
+            guard p.sure > 0.1, region.insetBy(dx: -x, dy: -y).contains(CGPoint(x: p.x, y: p.y)) else { return false }
             return (region.minX > 0.001 && p.x < region.minX + x) || (region.maxX < 0.999 && p.x > region.maxX - x)
-                || (region.minY > 0.001 && 1 - p.y < region.minY + y) || (region.maxY < 0.999 && 1 - p.y > region.maxY - y)
+                || (region.minY > 0.001 && p.y < region.minY + y) || (region.maxY < 0.999 && p.y > region.maxY - y)
         }
     }
 
@@ -137,16 +157,15 @@ final class HandFinder {
         let side = min(1, max(0.44, max(box.height, box.width * ratio) * 2.6))
         let width = min(1, side / ratio)
         let (x, y) = (box.midX + track.move.dx, box.midY + track.move.dy)
-        // Vision cuenta la altura desde abajo.
-        return CGRect(x: min(max(x - width / 2, 0), 1 - width), y: min(max(1 - y - side / 2, 0), 1 - side), width: width, height: side)
+        return CGRect(x: min(max(x - width / 2, 0), 1 - width), y: min(max(y - side / 2, 0), 1 - side), width: width, height: side)
     }
 
-    /// Con un recorte, los puntos vienen medidos sobre el recorte.
+    /// Los puntos vienen medidos sobre lo que se ha mirado, y Vision cuenta la altura desde abajo.
     private static func read(_ seen: VNHumanHandPoseObservation, in region: CGRect) -> Hand? {
         guard let all = try? seen.recognizedPoints(.all) else { return nil }
         let points = joints.map { joint -> Point in
             guard let point = all[joint], point.confidence > 0 else { return Point() }
-            return Point(x: region.minX + point.location.x * region.width, y: 1 - (region.minY + point.location.y * region.height), sure: Double(point.confidence))
+            return Point(x: region.minX + point.location.x * region.width, y: region.minY + (1 - point.location.y) * region.height, sure: Double(point.confidence))
         }
         guard points[0].sure > 0.05 || points[5].sure > 0.05, points.filter({ $0.sure > 0.1 }).count > 6 else { return nil }
         return Hand(points: points, confidence: Double(seen.confidence), left: seen.chirality == .left)
@@ -205,7 +224,7 @@ final class HandFinder {
         for i in next.indices where !next[i].shown {
             let other = next.indices.first { $0 != i && next[$0].shown }.map { next[$0].hand }
             let need = other.map { $0.left == next[i].hand.left ? Self.sameSideAfter : Self.secondAfter } ?? Self.sureAfter
-            next[i].shown = next[i].seen >= need
+            next[i].shown = quick || next[i].seen >= need
         }
         tracks = next
     }

@@ -42,6 +42,9 @@ final class HandTracker {
         lock.withLock { finder.count = max(1, min(2, count)) }
     }
 
+    /// Lo que se apartan los dos caminos de mirar la mano, en palmas, y si se usa el recorte.
+    var check: (drift: Double, crop: Bool) { lock.withLock { (finder.drift, finder.trusted) } }
+
     /// Lecturas por segundo y milisegundos de cada una, desde la última vez que se preguntó.
     func measured(over seconds: Double) -> (hz: Double, ms: Double) {
         lock.withLock {
@@ -83,8 +86,6 @@ final class HandTracker {
     @discardableResult
     func look(_ buffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, captured: CFTimeInterval, held: Bool) -> [HandFinder.Hand]? {
         let began = CACurrentMediaTime()
-        let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(orientation)
-        let (w, h) = (Double(CVPixelBufferGetWidth(buffer)), Double(CVPixelBufferGetHeight(buffer)))
         var hands: [HandFinder.Hand] = []
         var ended = began
         do {
@@ -94,7 +95,7 @@ final class HandTracker {
                     Thread.sleep(forTimeInterval: 0.014)
                     hands = rehearsed(buffer)
                 } else {
-                    hands = try finder.find(VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:]), ratio: sideways ? h / w : w / h, now: began)
+                    hands = try finder.find(Picture(buffer: buffer, orientation: orientation), now: began)
                 }
                 ended = CACurrentMediaTime()
                 if !hands.isEmpty { seenAt = ended }

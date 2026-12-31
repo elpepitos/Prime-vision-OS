@@ -18,10 +18,14 @@ jobs:
       - name: Medir
         run: |
           mkdir -p salida
-          swiftc -O -parse-as-library -o regiones pruebas/regiones.swift App/HandFinder.swift 2>&1 | tee salida/regiones.log
-          ./regiones pruebas/pinzas/*[05]0.jpg pruebas/dos/*[05]0.jpg pruebas/rapida/*[05]0.jpg > salida/regiones.jsonl 2>> salida/regiones.log
-          swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandFinder.swift 2>&1 | tee -a salida/regiones.log
-          for c in pinzas clic mirada dos rapida; do ./medir pruebas/$c > salida/$c.jsonl 2>> salida/regiones.log; done
+          swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandFinder.swift App/Picture.swift 2>&1 | tee salida/medir.log
+          swiftc -O -parse-as-library -o antes pruebas/antes/medir.swift pruebas/antes/HandFinder.swift 2>&1 | tee -a salida/medir.log
+          for c in pinzas clic mirada dos rapida; do
+            ./medir pruebas/$c > salida/$c.jsonl 2>> salida/medir.log
+            ./medir pruebas/$c entera > salida/$c-entera.jsonl 2>> salida/medir.log
+            ./medir pruebas/$c abajo > salida/$c-abajo.jsonl 2>> salida/medir.log
+            ./antes pruebas/$c > salida/$c-antes.jsonl 2>> salida/medir.log
+          done
           sw_vers > salida/sistema.txt; wc -l salida/*
       - name: Guardar
         if: always()
