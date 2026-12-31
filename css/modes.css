@@ -1569,12 +1569,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
+  gap: 3px;
 }
 
 .site-side .btn {
-  min-width: 46px;
-  min-height: 46px;
+  min-width: 42px;
+  min-height: 42px;
   padding: 0;
   border-radius: 50%;
   background: rgb(28 32 45 / 0.9);

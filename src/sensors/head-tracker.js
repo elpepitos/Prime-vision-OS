@@ -21,6 +21,7 @@ const CALM_DEG = 0.6;
 
 export class HeadTracker {
   #scope;
+  #delay = VIDEO_DELAY_MS;
   #now;
   #samples = [];
   #origin = null;
@@ -54,6 +55,11 @@ export class HeadTracker {
     this.#smooth = null;
   }
 
+  /** Lo que tarda la imagen en verse, cuando el teléfono lo mide. Sin saltos: va hacia ello. */
+  setDelay(ms) {
+    if (ms > 5) this.#delay += (Math.min(140, Math.max(20, ms)) - this.#delay) * 0.3;
+  }
+
   /** Lo que tienes delante ahora pasa a ser el centro. El horizonte no se toca. */
   recenter() {
     const last = this.#samples.at(-1);
@@ -71,7 +77,7 @@ export class HeadTracker {
       return null;
     }
     if (!this.#origin) this.recenter();
-    const raw = multiply(conjugate(this.#origin), this.#at(t - VIDEO_DELAY_MS));
+    const raw = multiply(conjugate(this.#origin), this.#at(t - this.#delay));
     if (!this.#smooth) this.#smooth = raw;
     else {
       // Quieto, calma el temblor; en cuanto se gira de verdad, deja de frenar.

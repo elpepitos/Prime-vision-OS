@@ -56,7 +56,7 @@ export function createWebShelf({ native, getStage, isClean = () => false }) {
     async add(site, hole, onState) {
       const element = hole.closest('.window');
       const entry = { site, hole, element, onState, state: { loading: true, host: '' }, sent: '' };
-      const { ok, message } = await native.ask('web.open', { id: site.id, url: site.url, width: site.width, desktop: Boolean(site.desktop) });
+      const { ok, message } = await native.ask('web.open', { id: site.id, url: site.url, width: site.width, desktop: Boolean(site.desktop), own: !site.plain });
       if (!ok) throw new Error(message ?? 'No se pudo abrir');
       open.set(site.id, entry);
       last = site.id;

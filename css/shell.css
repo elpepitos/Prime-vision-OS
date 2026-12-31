@@ -1431,3 +1431,9 @@
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+
+/* En Stark se apunta con el centro de la vista: una barra pegada a la pantalla no se alcanza y
+   estorba. Se sale mirando hacia abajo, y lo demás se pide con la voz. */
+[data-mode='stark'].is-gazing .dock {
+  display: none;
+}

@@ -87,6 +87,7 @@ import { can, connectNative, nativeBattery } from './native/shell.js';
 import { createNativeCamera } from './native/native-camera.js';
 import { NativeHandTracker, createPhoneDots } from './native/native-hands.js';
 import { createNativeSpeaker, createNativeSpeech } from './native/native-voice.js';
+import { siteOf } from './config/sites.js';
 import { createWebShelf } from './native/native-web.js';
 import { createNativeEar } from './native/native-ear.js';
 
@@ -284,6 +285,8 @@ function boot() {
   });
   battery.start();
   // Dentro de la app no se adivina el calor: lo dice el teléfono.
+  // El teléfono sabe cuánto tarda cada imagen en salir: las ventanas giran al mismo tiempo que ella.
+  native?.on('state', ({ shownAfter }) => head.setDelay(shownAfter));
   native?.on('thermal', ({ level }) => {
     const change = heat.report(level, performance.now());
     if (!change) return;
@@ -1684,7 +1687,7 @@ function boot() {
     root.classList.toggle('has-surfaces', mode === 'spatial' && (launcher || list.open.length > list.minimized.length));
     root.classList.toggle('is-home', mode === 'spatial' && launcher);
     // Una web va por debajo de esta página: la sombra que apaga la cámara también la apagaría.
-    root.classList.toggle('has-site', Boolean(webs?.ids.length) && !launcher);
+    root.classList.toggle('has-site', Boolean(webs) && !launcher && list.open.some((id) => siteOf(id) && !list.minimized.includes(id)));
   }, { immediate: true });
   // Sin mano ni dedo durante un rato, los controles se atenúan.
   let idleTimer = null;
