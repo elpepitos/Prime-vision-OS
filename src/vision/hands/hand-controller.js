@@ -100,8 +100,9 @@ export class HandController {
    * @param hands [{ points, world, side, score }] en fracción de pantalla; los
    *   puntos fuera de lo visible son válidos y se usan
    * @param delayMs tiempo entre la imagen y esta lectura
+   * @param lateMs tiempo que lleva esa imagen en pantalla: lo que hay que adelantar el puntero
    */
-  update(hands, t, delayMs = 0) {
+  update(hands, t, delayMs = 0, lateMs = delayMs) {
     const { width, height } = this.#view();
     const seen = (hands ?? []).map((hand) => ({
       ...hand,
@@ -140,7 +141,7 @@ export class HandController {
     if (main.lost && reading.change !== 'start') return;
 
     if (this.#twoHands(readings, t)) return;
-    this.#point(reading, t, delayMs, width, height);
+    this.#point(reading, t, lateMs, width, height);
     this.#poses(reading, t);
   }
 

@@ -74,6 +74,9 @@ export const SCHEMA = Object.freeze({
   voiceName: { type: 'text', initial: 'jarvis', max: 80 },
   humor: { type: 'boolean', initial: true },
   windowsLearned: { type: 'boolean', initial: false },
+  typingLearned: { type: 'boolean', initial: false },
+  whatsappSeen: { type: 'boolean', initial: false },
+  discordSeen: { type: 'boolean', initial: false },
   // Cada uno se conecta a otra empresa: hasta que la persona lo acepte, no se carga nada.
   youtubeAllowed: { type: 'boolean', initial: false },
   tiktokAllowed: { type: 'boolean', initial: false },

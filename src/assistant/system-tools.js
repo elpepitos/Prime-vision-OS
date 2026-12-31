@@ -552,10 +552,72 @@ export function registerSystemTools(tools, app) {
     name: 'notes.append',
     title: 'Añadir a las notas',
     description: 'Escribe una línea nueva al final de las notas.',
-    parameters: object({ text: { type: 'string' } }),
-    run: ({ text }) => {
+    parameters: object({ text: { type: 'string' }, typed: { type: 'boolean' } }, ['text']),
+    run: async ({ text, typed = false }) => {
+      // «Escribe…» con WhatsApp delante va a WhatsApp, no a las notas.
+      const desk = typed && siteInUse();
+      if (desk) {
+        const { ok } = await desk.type(text.slice(0, 500));
+        if (!ok) throw new Error('Pellizca antes donde quieras escribir');
+        return { typed: true };
+      }
       if (!app.appContext.storage) throw new Error('Este navegador no deja guardar notas');
       return { saved: appendNote(app.appContext.storage, text.slice(0, 500)) };
+    },
+  });
+
+  /** Los mandos de la web que se está usando, si hay alguna a la vista. */
+  const siteInUse = () => {
+    const id = app.appContext.webs?.current;
+    const list = app.windows();
+    return id && list?.openIds.includes(id) && !list.minimizedIds.includes(id) ? app.appContext.desk[id] : null;
+  };
+  const needSite = () => {
+    const desk = siteInUse();
+    if (!desk) throw new Error('No hay ninguna web abierta');
+    return desk;
+  };
+
+  tools.register({
+    name: 'site.send',
+    title: 'Enviar lo escrito',
+    description: 'Pulsa enviar en la web que se está usando. Solo lo que la persona acaba de dictar.',
+    run: async () => {
+      const { ok } = await needSite().send();
+      if (!ok) throw new Error('No encuentro el botón de enviar');
+      return { sent: true };
+    },
+  });
+
+  tools.register({
+    name: 'site.scroll',
+    title: 'Bajar o subir la página',
+    description: 'Desplaza la web que se está usando.',
+    parameters: object({ by: { type: 'number', minimum: -3, maximum: 3 } }),
+    run: async ({ by }) => {
+      await needSite().scroll(by);
+      return { by };
+    },
+  });
+
+  tools.register({
+    name: 'site.back',
+    title: 'Página anterior',
+    description: 'Vuelve atrás en la web que se está usando.',
+    run: async () => {
+      await needSite().back();
+      return { back: true };
+    },
+  });
+
+  tools.register({
+    name: 'site.search',
+    title: 'Buscar en una web',
+    description: 'Abre Internet o TikTok con esa búsqueda.',
+    parameters: object({ site: { type: 'string', enum: ['web', 'tiktok'] }, query: { type: 'string' } }),
+    run: async ({ site, query }) => {
+      if (!app.appContext.webs) throw new Error('Eso solo va en la app de iPhone');
+      return (await openApp(site)).search(query);
     },
   });
 

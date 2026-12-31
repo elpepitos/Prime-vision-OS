@@ -1526,3 +1526,102 @@
     font-size: calc(1.6rem * var(--fit, 1));
   }
 }
+
+/* ------------------------------------------------- webs enteras, en la app */
+
+[data-tone='whatsapp'] {
+  --from: #6fe7a0;
+  --to: #178a5c;
+}
+
+[data-tone='discord'] {
+  --from: #a9b2ff;
+  --to: #4a50cf;
+}
+
+[data-tone='instagram'] {
+  --from: #ffb27d;
+  --to: #b9347f;
+}
+
+[data-tone='web'] {
+  --from: #8fd0ff;
+  --to: #2f66c4;
+}
+
+/* La web va por debajo de esta página: el cristal de su ventana es un marco vacío. */
+.window:has(.app-site) .window-glass {
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app-site {
+  position: relative;
+  grid-template: minmax(0, 1fr) 20px / 50px minmax(0, 1fr);
+  gap: 4px 6px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.site-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.site-side .btn {
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(28 32 45 / 0.9);
+}
+
+.site-hole {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 20px;
+  background: rgb(18 21 30 / 0.94);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.22);
+  touch-action: none;
+}
+
+.site-hole.is-ready:not(.is-failed) {
+  background: none;
+}
+
+.site-hole.is-ready:not(.is-failed) .site-note {
+  display: none;
+}
+
+.site-note {
+  padding: 0 24px;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.site-where {
+  grid-column: 2;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 20px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+
+.has-site .shade {
+  opacity: 0 !important;
+}
+
+/* Con más aplicaciones, dos filas más largas en vez de tres. */
+.home:has(> :nth-child(17)) {
+  grid-template-columns: repeat(10, 88px);
+}

@@ -264,7 +264,7 @@ export function createMode(ctx) {
     // Con las barras de Safari la isla baja a una esquina: la regla se queda arriba, sola.
     const above = box?.width > 0 && box.top < 60 && Math.abs(box.left + box.width / 2 - ctx.getStage().width / 2) < 80;
     island = above ? { above, half: box.width / 2, middle: box.top + box.height / 2, bottom: box.bottom } : { above, half: 0, middle: 12, bottom: 24 };
-    const lowest = [...document.querySelectorAll('.camera-switch, .mode-exit')].filter((item) => !item.hidden).map((item) => item.getBoundingClientRect().top);
+    const lowest = [...document.querySelectorAll('.camera-switch, .mode-exit')].filter((item) => !item.hidden && !item.classList.contains('space-item')).map((item) => item.getBoundingClientRect().top);
     stopTop = Math.min(ctx.getStage().height, ...lowest);
   }
 

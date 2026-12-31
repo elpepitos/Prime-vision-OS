@@ -127,7 +127,7 @@ export class WindowManager {
 
     const stage = this.#getStage();
     const scale = this.#getScale();
-    const free = Math.max(room(stage).height / scale - BAR, this.#roomy() ? ROOMY : 0);
+    const free = Math.max(room(stage).height / scale - BAR, this.#roomy() ? app.roomy ?? ROOMY : 0);
     const wanted = app.compact && app.size.h > free ? app.compact : app.size;
     const size = { w: Math.min(wanted.w, (stage.width * 0.9) / scale), h: clamp(wanted.h, MIN.h, Math.max(MIN.h, free)) };
     const entry = { id: app.id, minWidth: app.minWidth ?? MIN.w, name: app.name, icon: app.icon, element, size, item: null, zoom: at?.zoom ?? app.zoom ?? 1, distance: at?.distance ?? 1, pinned: Boolean(at), minimized: false, moved: Boolean(at), order: 0, dispose: null };
@@ -145,7 +145,8 @@ export class WindowManager {
     // mueva: podría ser una pulsación o querer escribir.
     element.addEventListener('pointerdown', (event) => {
       this.#focus(entry);
-      if (event.target.closest('button, input, select, a, .window-grip')) return;
+      // Dentro de una web, arrastrar es bajar la página: la ventana se mueve por su barra.
+      if (event.target.closest('button, input, select, a, .window-grip, .site-hole')) return;
       if (entry.pinned) {
         if (event.target.closest('.window-bar')) this.#onUse('pinned');
         return;

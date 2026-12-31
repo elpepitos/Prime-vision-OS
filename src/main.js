@@ -61,7 +61,7 @@ import { createPlaces, meanHeading, PLACES_KEY } from './spatial/places.js';
 import { createSaid, SAID_KEY } from './assistant/voice/said.js';
 import { createCalibrationPanel } from './ui/calibration-panel.js';
 import { h } from './ui/dom.js';
-import { createDockTether, createFloating } from './ui/floating.js';
+import { createDockTether, createExitTether, createFloating } from './ui/floating.js';
 import { createGestureDiagnostics } from './ui/gesture-diagnostics.js';
 import { createHandCutout } from './ui/hand-cutout.js';
 import { createHandOverlay } from './ui/hand-overlay.js';
@@ -83,10 +83,11 @@ import { createStartScreen } from './ui/start-screen.js';
 import { createToasts } from './ui/toasts.js';
 import { createMicLight, createVoiceBar, createVoiceButton, createVoiceConsent } from './ui/voice-ui.js';
 import { registerServiceWorker } from './pwa.js';
-import { connectNative, nativeBattery } from './native/shell.js';
+import { can, connectNative, nativeBattery } from './native/shell.js';
 import { createNativeCamera } from './native/native-camera.js';
-import { NativeHandTracker } from './native/native-hands.js';
+import { NativeHandTracker, createPhoneDots } from './native/native-hands.js';
 import { createNativeSpeaker, createNativeSpeech } from './native/native-voice.js';
+import { createWebShelf } from './native/native-web.js';
 import { createNativeEar } from './native/native-ear.js';
 
 const $ = (id) => document.getElementById(id);
@@ -151,7 +152,8 @@ function boot() {
   /** Lleva los puntos con la imagen entre una lectura del modelo y la siguiente. */
   const reader = createFrameReader({ video });
   function followHands() {
-    if (!store.get().hands.present || start.active || document.hidden) return;
+    // En la app el vídeo es un lienzo quieto: seguir la mano en él dejaba los puntos clavados.
+    if (native || !store.get().hands.present || start.active || document.hidden) return;
     if (reader.read(videoFrames)) pace.moving(performance.now(), reader.follower.motion);
   }
   const scheduler = new InferenceScheduler({ log });
@@ -331,7 +333,7 @@ function boot() {
   // -------------------------------------------------------------------- manos
   const patchHands = (patch) => store.set({ hands: { ...store.get().hands, ...patch } });
   const gestures = createGestureDiagnostics();
-  const overlay = createHandOverlay({ getStage, follower: reader.follower, toFrame: (p) => mapToFrame(p, false), toScreen: (p) => mapToFrame(p, true) });
+  const overlay = createHandOverlay({ getStage, follower: native ? null : reader.follower, toFrame: (p) => mapToFrame(p, false), toScreen: (p) => mapToFrame(p, true) });
   /** Superficies que tapan la cámara: por delante de ellas pasa la mano. */
   const cutout = createHandCutout({
     getStage,
@@ -345,6 +347,7 @@ function boot() {
       });
     },
   });
+  const phoneDots = can(native, 'dots') ? createPhoneDots(native, () => controller.frame) : null;
   const pace = new HandPace();
   pace.setFree(Boolean(native));
   const pointer = new VirtualPointer({
@@ -364,6 +367,7 @@ function boot() {
     const now = performance.now();
     const twice = now - lastPinch < 900;
     lastPinch = pointer.overNothing || store.get().clean ? now : -Infinity;
+    if (exitTether.attached && pointer.overNothing) exitTether.raise();
     if (!twice || lastPinch === -Infinity || game.active) return;
     lastPinch = -Infinity;
     if (store.get().clean) toggleClean(false);
@@ -427,7 +431,7 @@ function boot() {
   }
 
   /** Mientras se calibra, la mano no maneja nada: solo se mide. */
-  function onHands({ hands, delay, image, spent }, t) {
+  function onHands({ hands, delay, late = delay, image, spent }, t) {
     heat.spent(`${pace.hands}/${hands.length}`, spent);
     // Mientras se enciende no hay nada que señalar ni nada que tapar.
     if (start.active) {
@@ -437,11 +441,11 @@ function boot() {
       return;
     }
     if (!calibration.active) {
-      controller.update(hands, t, delay);
+      controller.update(hands, t, delay, late);
       const { hands: seen, closeAt } = controller.frame;
       pace.read({ t, hands: hands.length, busy: pointer.busy || seen.some((hand) => hand.pinching), near: seen.some((hand) => !hand.lost && hand.ratio < closeAt + 0.22) });
       paceHands(t);
-      overlay.update(controller.frame, t - delay, framesSeen);
+      overlay.update(controller.frame, t - late, framesSeen);
       if (image && settings.get('handInFront') && heat.handInFront) cutout.draw(controller.frame.hands, image);
       else cutout.clear();
       return;
@@ -454,7 +458,7 @@ function boot() {
     pace.read({ t, hands: hands.length, busy: true });
     paceHands(t);
     calibration.update(hand && { points, world: hand.world }, t);
-    overlay.update({ hands: hand ? [{ id: 0, points, lost: false, pinching: false }] : [] }, t - delay, framesSeen);
+    overlay.update({ hands: hand ? [{ id: 0, points, lost: false, pinching: false }] : [] }, t - late, framesSeen);
   }
 
   /** Cada lectura decide cuándo hace falta la siguiente. */
@@ -487,17 +491,21 @@ function boot() {
    * Con la mirada se maneja lo que está en la habitación. Jugando se corta con la mano, y en
    * Cinema e Immersive la pantalla no está en ningún sitio: ahí apunta el dedo.
    */
+  let aimedMode = null;
   function syncAim() {
     const { started, playing, mode, hands } = store.get();
     const looking = started && settings.get('hands') && hands.status !== 'failed' && settings.get('aimWith') === 'gaze' && space.anchored && !playing
       && !start.active && !calibration.active && ['spatial', 'reality', 'stark'].includes(mode);
-    if (looking === gaze.active) return;
+    if (looking === gaze.active && mode === aimedMode) return;
+    aimedMode = mode;
     // Primero el controlador suelta lo que tuviera, con el puntero de antes.
     controller.configure({ aim: looking ? 'gaze' : 'finger' });
     gaze.setActive(looking);
     store.set({ gazing: looking });
     root.classList.toggle('is-gazing', looking);
-    dockTether.setAttached(looking);
+    // En Stark no hay barra: lo único que baja a la habitación es la salida.
+    dockTether.setAttached(looking && mode !== 'stark');
+    exitTether.setAttached(looking && mode === 'stark');
     if (!looking) {
       floatingPanel.set(false);
       floatingModes.set(false);
@@ -937,7 +945,7 @@ function boot() {
     camera.stop('borrado de datos');
     ear.dispose();
     try {
-      await Promise.all([songs.clear(), photos.clear()]).catch(() => {});
+      await Promise.all([songs.clear(), photos.clear(), native?.ask('web.forget')]).catch(() => {});
       storage?.removeItem(SETTINGS_KEY);
       for (const key of [NOTES_KEY, VIDEOS_KEY, PLACES_KEY, SAID_KEY, SPOTIFY_KEY, LAST_KEY, LYRICS_KEY, OFFSETS_KEY, EAR_TRIAL]) storage?.removeItem(key);
     } finally {
@@ -1292,7 +1300,8 @@ function boot() {
     onLaptop: (song) => announce(`Suena en tu laptop: ${song.title}`, { speech: pick(L.lyrics.laptop) }),
     log,
   });
-  const appContext = { store, storage, capabilities, settings, media, toast, music, songs, photos, cantani, desk, run };
+  const webs = can(native, 'web') ? createWebShelf({ native, getStage, isClean: () => store.get().clean }) : null;
+  const appContext = { webs, store, storage, capabilities, settings, media, toast, music, songs, photos, cantani, desk, run };
   registerSystemTools(tools, {
     camera,
     media,
@@ -1385,6 +1394,8 @@ function boot() {
   const compass = createCompass({ settings, cardinalName, read: () => sensors.pose });
   ui.append(modeLayer, selector.element, badge.element, compass.element, dock);
   const dockTether = createDockTether({ space, element: dock, home: ui, getStage, getScale: () => area.scale });
+  const exitButton = createExitButton({ store, run });
+  const exitTether = createExitTether({ space, element: exitButton, home: fixed, getStage, onExit: () => run('mode.exit', {}, 'gesture') });
   const floatingPanel = createFloating({ space, element: panel.element, home: fixed, getStage });
   const floatingModes = createFloating({ space, element: selector.element, home: ui, getStage, getScale: () => area.scale });
   fixed.append(
@@ -1399,7 +1410,7 @@ function boot() {
     createRotateNotice(),
     toastHost,
     createCameraSwitch({ store, camera, run }),
-    createExitButton({ store, run }),
+    exitButton,
     panel.element,
     calibration.element,
     consent.element,
@@ -1665,13 +1676,15 @@ function boot() {
   });
   store.watch(['mode', 'visible'], syncSensors);
   store.watch(['mode', 'started'], ({ mode, started }) => {
-    pointer.configure({ airHold: started && LEAVABLE.includes(mode) ? 900 : 0 });
-    if (started && mode === 'stark' && !settings.get('exitLearned')) toast('Para salir: mantén el pellizco un segundo, o di «Jarvis, sal»', { duration: 8000 });
+    pointer.configure({ airHold: started && LEAVABLE.includes(mode) ? 650 : 0 });
+    if (started && mode === 'stark' && !settings.get('exitLearned')) toast(space.anchored ? 'Para salir, mira abajo y quédate mirando «Salir»' : 'Para salir: mantén el pellizco, o di «Jarvis, sal»', { duration: 8000 });
   }, { immediate: true });
   /** Hay algo delante que leer: la cámara baja un poco de luz. */
   store.watch(['mode', 'launcher', 'windows'], ({ mode, launcher, windows: list }) => {
     root.classList.toggle('has-surfaces', mode === 'spatial' && (launcher || list.open.length > list.minimized.length));
     root.classList.toggle('is-home', mode === 'spatial' && launcher);
+    // Una web va por debajo de esta página: la sombra que apaga la cámara también la apagaría.
+    root.classList.toggle('has-site', Boolean(webs?.ids.length) && !launcher);
   }, { immediate: true });
   // Sin mano ni dedo durante un rato, los controles se atenúan.
   let idleTimer = null;
@@ -1750,12 +1763,18 @@ function boot() {
     space.frame(t, isStill() ? 48 : dt);
     syncAim();
     dockTether.frame(t);
+    exitTether.frame(t, dt);
     gaze.frame(t, dt);
+    webs?.frame();
   });
   loop.add('cursor', (t, dt) => {
     pointer.animate(dt);
     const stark = store.get().mode === 'stark';
-    overlay.draw(t, dt, { fingertips: settings.get('fingertips') && !store.get().clean, skeleton: settings.get('handSkeleton') || calibration.active || (stark && !store.get().clean), follow: stark, debug: settings.get('gestureDebug') });
+    const tips = settings.get('fingertips') && !store.get().clean;
+    const bones = settings.get('handSkeleton') || calibration.active || (stark && !store.get().clean);
+    // En la app nueva los pinta el teléfono, en la misma pasada que la imagen de la que salen.
+    phoneDots?.({ tips: tips && !start.active, bones: bones && !start.active });
+    overlay.draw(t, dt, { fingertips: tips && !phoneDots, skeleton: bones && !phoneDots, follow: stark, debug: settings.get('gestureDebug') });
   });
   loop.add('cantani', () => cantani.frame());
   // Con el micrófono abierto y el reconocedor listo, siempre tiene que haber alguien atendiendo.

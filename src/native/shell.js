@@ -1,5 +1,8 @@
 const handlerOf = (scope) => scope.webkit?.messageHandlers?.prime ?? null;
 
+/** ¿Sabe hacer esto la app instalada? La página se actualiza sola; la app, no. */
+export const can = (native, feature) => Boolean(native?.info?.features?.includes(feature));
+
 /** ¿Esta página está abierta dentro de la app de iPhone? */
 export const insideApp = (scope = globalThis) => handlerOf(scope) !== null;
 
