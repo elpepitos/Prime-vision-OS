@@ -284,8 +284,7 @@ export class WindowManager {
   }
 
   /**
-   * De horizontal a vertical, o al revés. Se queda en su sitio y a un tamaño con el que se vea
-   * entera; después se puede agrandar.
+   * De horizontal a vertical, o al revés, sin moverse de su sitio.
    * @param shape 'tall' o 'wide'; si falta, la otra
    * @returns { app, shape, changed }, o null si no hay ventana
    */
@@ -298,7 +297,8 @@ export class WindowManager {
     this.#form(entry);
     const scale = this.#getScale();
     const free = (room(this.#getStage()).height + 40) / ((entry.size.h + BAR) * scale);
-    entry.zoom = clamp(next === 'tall' ? Math.min(1, free) : 1, SCALE.min, this.#most);
+    // Pudiendo mirar arriba y abajo no hace falta que quepa de una vez: mejor grande.
+    entry.zoom = clamp(next === 'tall' ? Math.min(1, Math.max(free, this.#roomy() ? 0.82 : 0)) : 1, SCALE.min, this.#most);
     this.#space.move(entry.item, { scale: entry.zoom * scale });
     if (!entry.moved) this.#arrange(entry);
     this.#keepBar(entry);

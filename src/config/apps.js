@@ -10,7 +10,7 @@ const site = (item) => ({
   compact: { w: 500, h: 236 },
   roomy: 306,
   // De pie, con los mandos debajo: el hueco queda como la pantalla de un teléfono.
-  turned: { w: 262, h: 520 },
+  turned: { w: 250, h: 470 },
   // Una web se lee mal en pequeño: nace más grande que una calculadora.
   zoom: 1.12,
   load: async () => {

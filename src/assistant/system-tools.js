@@ -440,9 +440,10 @@ export function registerSystemTools(tools, app) {
     name: 'windows.open',
     title: 'Abrir una ventana',
     description: 'Abre una aplicación del escritorio Spatial.',
-    parameters: object({ app: { type: 'string', enum: APPS.filter((item) => item.load).map((item) => item.id) } }),
-    run: async ({ app: id }) => {
+    parameters: object({ app: { type: 'string', enum: APPS.filter((item) => item.load).map((item) => item.id) }, shape: { type: 'string', enum: ['tall', 'wide'] } }, ['app']),
+    run: async ({ app: id, shape = null }) => {
       await openApp(id);
+      if (shape) app.windows()?.turn(id, shape);
       return { open: app.windows()?.openIds ?? [] };
     },
   });

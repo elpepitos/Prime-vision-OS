@@ -294,7 +294,13 @@
   width: max-content;
   margin: 0 -200px;
   padding-top: 10px;
+  /* Solo atienden sus botones: el aire de encima es de la esquina de estirar. */
+  pointer-events: none;
+}
+
+.window-bar > * {
   cursor: grab;
+  pointer-events: auto;
   touch-action: none;
 }
 
