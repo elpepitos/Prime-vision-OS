@@ -57,9 +57,20 @@ jobs:
         run: |
           VERSION=$(sed -n 's/.*MARKETING_VERSION: *"\{0,1\}\([0-9.]*\).*/\1/p' /tmp/entrega/project.yml | head -1)
           cd /tmp/entrega && shasum -a 256 PrimeVision.ipa
-          gh release view "iphone-$VERSION" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
-            && gh release upload "iphone-$VERSION" PrimeVision.ipa --clobber -R "$GITHUB_REPOSITORY" \
-            || gh release create "iphone-$VERSION" PrimeVision.ipa -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Prime Vision para iPhone $VERSION" --notes-file NOTAS.md
+          entregar() {
+            if gh release view "iphone-$VERSION" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              gh release upload "iphone-$VERSION" PrimeVision.ipa --clobber -R "$GITHUB_REPOSITORY"
+            else
+              gh release create "iphone-$VERSION" PrimeVision.ipa -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Prime Vision para iPhone $VERSION" --notes-file NOTAS.md
+            fi
+          }
+          # GitHub falla a veces al publicar: se intenta tres veces, y el motivo queda a la vista.
+          for vez in 1 2 3; do
+            entregar > /tmp/entrega.log 2>&1 && exit 0
+            echo "::warning::Intento $vez: $(tr '\n' ' ' < /tmp/entrega.log | cut -c1-600)"
+            sleep 20
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
