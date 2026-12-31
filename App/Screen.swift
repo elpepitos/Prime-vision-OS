@@ -226,9 +226,11 @@ final class FingerDots: UIView {
                 let sure = look.tips && hand.points[i].sure > 0.15
                 let dot = known.dots[n]
                 dot.alpha += ((sure ? 1 : 0) - dot.alpha) * 0.5
-                let near = known.closed && n < 2
-                let color = near ? UIColor(red: 0.35, green: 0.94, blue: 0.64, alpha: 1) : UIColor(red: 0.37, green: 0.84, blue: 1, alpha: 1)
-                for (one, radius, strength) in [(dot.halo, size * (near ? 1.3 : 1.7), 0.32), (dot.core, size * 0.62, 0.95)] {
+                // Solo el pulgar y el índice hacen algo. Los otros se ven, apagados, para que se note.
+                let works = n < 2
+                let near = known.closed && works
+                let color = !works ? UIColor(red: 0.72, green: 0.79, blue: 0.86, alpha: 1) : near ? UIColor(red: 0.35, green: 0.94, blue: 0.64, alpha: 1) : UIColor(red: 0.37, green: 0.84, blue: 1, alpha: 1)
+                for (one, radius, strength) in [(dot.halo, size * (near ? 1.3 : 1.7), works ? 0.32 : 0), (dot.core, size * (works ? 0.66 : 0.42), works ? 0.95 : 0.55)] {
                     one.bounds = CGRect(x: 0, y: 0, width: radius * 2, height: radius * 2)
                     one.cornerRadius = radius
                     one.position = points[i]

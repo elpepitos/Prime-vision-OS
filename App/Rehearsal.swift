@@ -10,6 +10,8 @@ final class Rehearsal {
     private let queue = DispatchQueue(label: "prime.ensayo", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
     private var at = 0
+    /// Las imágenes se grabaron a 25; se pueden pasar más deprisa para ver si aguanta el ritmo.
+    private let rate = ProcessInfo.processInfo.environment["PRIME_RITMO"].flatMap(Double.init) ?? 25
 
     init(folder: URL, camera: CameraController, ear: Ear, hands: HandTracker) {
         self.camera = camera
@@ -39,11 +41,11 @@ final class Rehearsal {
         }
         timer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now(), repeating: 1.0 / 25)
+        timer.schedule(deadline: .now(), repeating: 1.0 / rate)
         timer.setEventHandler { [weak self] in self?.step() }
         timer.resume()
         self.timer = timer
-        answer(["ok": true, "lens": "ultra", "fps": 25, "torch": true, "maxZoom": 6, "fov": ["ultra": 102, "wide": 63]])
+        answer(["ok": true, "lens": "ultra", "fps": rate, "torch": true, "maxZoom": 6, "fov": ["ultra": 102, "wide": 63]])
     }
 
     func stop() {

@@ -215,7 +215,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         connectWebs()
 
         camera.onFrame = { [hands, pipeline] buffer, orientation, time in
-            if let pipeline { pipeline.take(buffer, orientation, time) } else { hands.look(buffer, orientation: orientation, captured: time, held: false) }
+            if let pipeline { pipeline.take(buffer, orientation, time) } else if hands.due(time) { hands.look(buffer, orientation: orientation, captured: time) }
         }
         camera.onState = { [bridge] state in bridge.send("camera", ["state": state]) }
         hands.onHands = { [bridge] json in bridge.send("hands", json: json) }
@@ -298,6 +298,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         followScreen()
         let fps = camera.measuredFps()
         let read = hands.measured(over: seconds)
+        let pace = pipeline?.pace() ?? (drawn: 0, late: 0, worst: 0)
         if fps > 0.5 { bridge.send("tick", ["fps": fps]) }
         func short(_ value: Double) -> Double { (value * 10).rounded() / 10 }
         bridge.send("state", [
@@ -305,7 +306,8 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "minutes": short(Date().timeIntervalSince(startedAt) / 60),
             "camera": short(fps), "hands": short(read.hz), "handMs": short(read.ms), "handError": hands.failure ?? "",
-            "shownAfter": short(pipeline?.delay() ?? 0), "handsSlow": hands.slow, "handDrift": (hands.check.drift * 1000).rounded() / 1000, "handCrop": hands.check.crop,
+            "shownAfter": short(pipeline?.delay() ?? 0), "drawn": short(Double(pace.drawn) / max(0.001, seconds)), "lateFrames": pace.late, "worstGap": short(pace.worst), "dropped": camera.lost(), "format": camera.format,
+            "handDrift": (hands.check.drift * 1000).rounded() / 1000, "handCrop": hands.check.crop,
             "screen": view.window?.windowScene?.interfaceOrientation.rawValue ?? 0,
             "memory": PhoneState.memory.rounded(), "ear": ear.status, "crashes": crashes,
         ])

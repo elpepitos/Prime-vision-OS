@@ -9,6 +9,6 @@ await wait(14000);
 pvos.settings.set('handSkeleton', true);
 await wait(8000);
 const s = pvos.status();
-out.native = s.native; out.hands = s.hands; out.modo = s.mode;
+out.nativo = pvos.diagnostics().status.native; out.native = s.native; out.hands = s.hands; out.modo = s.mode;
 out.log = pvos.log.entries().map((e) => `${e.level} ${e.area} ${e.message} ${typeof e.detail === 'object' ? JSON.stringify(e.detail) : e.detail ?? ''}`);
 return out;

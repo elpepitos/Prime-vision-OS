@@ -26,6 +26,9 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let lock = NSLock()
     private var latest: CVPixelBuffer?
     private var counted = 0
+    private var dropped = 0
+    /// Tamaño y tope de imágenes por segundo de lo que da la cámara, para el diagnóstico.
+    private(set) var format = ""
     private var countedAt = CACurrentMediaTime()
 
     override init() {
@@ -64,7 +67,11 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
 
     private func open(lens: String, fps: Int, answer: Answer) {
         do {
-            if device == nil { try configure() }
+            if device == nil {
+                try configure()
+                // Con la sesión ya cerrada: si no, el ajuste de fábrica lo pisa.
+                if let device { prefer60(device) }
+            }
         } catch {
             answer(["ok": false, "name": "NotReadableError", "message": error.localizedDescription])
             return
@@ -112,6 +119,25 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         self.input = input
         wideAt = CGFloat(found.virtualDeviceSwitchOverVideoZoomFactors.first?.doubleValue ?? 1)
         DispatchQueue.main.async { self.turnPreview() }
+    }
+
+    /// El ajuste de fábrica de 720 líneas puede quedarse en 30 por segundo. Se elige uno que llegue
+    /// a 60 sin perder campo de visión, y ya no se cambia: pasar de 60 a 30 no mueve la imagen.
+    private func prefer60(_ device: AVCaptureDevice) {
+        let good = device.formats.filter { one in
+            let size = CMVideoFormatDescriptionGetDimensions(one.formatDescription)
+            return size.width == 1280 && size.height == 720
+                && CMFormatDescriptionGetMediaSubType(one.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                && one.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 59 && $0.minFrameRate <= 30 }
+        }
+        if let best = good.max(by: { ($0.videoFieldOfView, -($0.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)) < ($1.videoFieldOfView, -($1.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)) }),
+           best.videoFieldOfView >= device.activeFormat.videoFieldOfView - 1, (try? device.lockForConfiguration()) != nil {
+            device.activeFormat = best
+            device.unlockForConfiguration()
+        }
+        let now = device.activeFormat
+        let size = CMVideoFormatDescriptionGetDimensions(now.formatDescription)
+        format = "\(size.width)x\(size.height) hasta \(Int(now.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)), \(Int(now.videoFieldOfView)) grados"
     }
 
     /// La imagen gira con la pantalla y no con la gravedad: mirando al suelo o al techo la
@@ -217,6 +243,18 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             countedAt = now
             return fps
         }
+    }
+
+    /// Imágenes que la cámara tiró porque nadie las recogió a tiempo, desde la última pregunta.
+    func lost() -> Int {
+        lock.withLock {
+            defer { dropped = 0 }
+            return dropped
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        lock.withLock { dropped += 1 }
     }
 
     /// La imagen de ahora mismo, en pequeño, para quien necesite mirarla.
