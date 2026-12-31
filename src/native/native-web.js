@@ -35,7 +35,7 @@ export function createWebShelf({ native, getStage, isClean = () => false }) {
   });
 
   /** Dónde está el hueco, en la forma que lo quiere el teléfono. */
-  function placeOf({ element, hole }) {
+  function placeOf({ element, hole, site }) {
     const m = matrixOf(element);
     const shown = m && !element.hidden && hole.isConnected && !isClean() && !['is-behind', 'is-veiled'].some((name) => element.classList.contains(name));
     if (!shown) return { on: false };
@@ -45,7 +45,7 @@ export function createWebShelf({ native, getStage, isClean = () => false }) {
       x += node.offsetLeft;
       y += node.offsetTop;
     }
-    return { on: true, m, x, y, w: hole.offsetWidth, h: hole.offsetHeight, dim: element.classList.contains('is-shaded') };
+    return { on: true, m, x, y, w: hole.offsetWidth, h: hole.offsetHeight, dim: element.classList.contains('is-shaded'), wide: (element.classList.contains('is-tall') && site.tall) || site.width };
   }
 
   return {
@@ -106,7 +106,7 @@ export function createWebShelf({ native, getStage, isClean = () => false }) {
     frame() {
       for (const [id, entry] of open) {
         const place = placeOf(entry);
-        const text = place.on ? `${place.m.map((v) => v.toFixed(6))}|${place.x}|${place.y}|${place.w}|${place.h}|${place.dim}` : 'off';
+        const text = place.on ? `${place.m.map((v) => v.toFixed(6))}|${place.x}|${place.y}|${place.w}|${place.h}|${place.dim}|${place.wide}` : 'off';
         if (text === entry.sent) continue;
         entry.sent = text;
         native.ask('web.place', { id, ...place }).catch(() => { entry.sent = ''; });

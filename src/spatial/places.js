@@ -3,7 +3,7 @@ import { angleDelta } from '../sensors/orientation.js';
 export const PLACES_KEY = 'pvos.sitios';
 
 const inRange = (value, low, high) => typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
-const valid = (place) => place && inRange(place.yaw, -360, 720) && inRange(place.pitch, -90, 90) && inRange(place.distance, 0.3, 8) && inRange(place.zoom, 0.3, 3);
+const valid = (place) => place && inRange(place.yaw, -360, 720) && inRange(place.pitch, -90, 90) && inRange(place.distance, 0.3, 8) && inRange(place.zoom, 0.3, 3.4);
 
 /**
  * Dónde dejó la persona cada ventana fijada, para que siga ahí otro día.

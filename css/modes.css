@@ -301,9 +301,9 @@
 .window-handle {
   display: grid;
   place-items: center;
-  min-width: 132px;
+  min-width: 104px;
   height: 44px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 22px;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -1563,6 +1563,25 @@
   gap: 4px 6px;
   padding: 0;
   overflow: hidden;
+}
+
+/* De pie, los mandos van debajo: a un lado se comerían un quinto del ancho. */
+.is-tall .app-site {
+  grid-template: minmax(0, 1fr) 46px 20px / minmax(0, 1fr);
+}
+
+.is-tall .site-hole {
+  grid-area: 1 / 1;
+}
+
+.is-tall .site-side {
+  grid-area: 2 / 1;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.is-tall .site-where {
+  grid-area: 3 / 1;
 }
 
 .site-side {

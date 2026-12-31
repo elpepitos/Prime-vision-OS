@@ -8,7 +8,7 @@ const SCROLL_GAIN = 2;
 
 /** Lo que conviene saber antes de entrar por primera vez. */
 const FIRST = {
-  whatsapp: 'Para entrar: toca «Con el dedo», elige vincular con tu número de teléfono y escribe en WhatsApp el código que salga.',
+  whatsapp: 'Para entrar: toca «Con el dedo», baja hasta «Continue to WhatsApp Web» y púlsalo. Después, vincular con tu número de teléfono, y escribe en WhatsApp el código que salga.',
   discord: 'Para entrar: toca «Con el dedo» y pon tu cuenta. Chat sí; llamadas de voz, no: el micrófono lo tiene JARVIS.',
 };
 

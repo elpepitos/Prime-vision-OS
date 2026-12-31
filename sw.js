@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = '9b54d7c1bcc3';
+const VERSION = '7be497704716';
 const FILES = [
   './',
   './css/base.css',

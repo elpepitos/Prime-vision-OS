@@ -210,6 +210,8 @@ function boot() {
   const isStill = () => settings.get('reduceMotion') || reducedMotion.matches;
   const getPixelRatio = () => (settings.get('powerSave') ? 1 : 2);
   const wantedProfile = () => {
+    // En la app el tamaño de la imagen lo fija el teléfono; aquí solo se elegiría gastar menos.
+    if (native) return settings.get('powerSave') ? 'low' : 'high';
     if (settings.get('powerSave')) return 'low';
     const quality = settings.get('quality');
     return quality === 'auto' ? governor.profile : quality;
@@ -651,7 +653,8 @@ function boot() {
     const { interface: fps, visor, sphere: globe, analysis: looks } = heat.now;
     loop.setCap(fps);
     loop.setFps('sphere', isStill() ? 2 : globe);
-    loop.setFps('stark', visor);
+    // Con la cámara y las manos fuera de la página, sobra sitio para el visor a 60.
+    loop.setFps('stark', native && heat.level === 0 && settings.get('steady60') ? 60 : visor);
     syncEffects();
     scheduler.setHz('frame', looks);
     applyHandLoad();
@@ -663,7 +666,9 @@ function boot() {
   /** 60 imágenes por segundo y desenfoque, mientras el teléfono y la luz den para ello. */
   function syncEffects() {
     const save = settings.get('powerSave');
-    camera.setFps(settings.get('smoothVideo') && !save && !dark && heat.smoothVideo ? 60 : 30);
+    // En la app, 60 siempre, hasta que iOS diga que está caliente de verdad. En Safari, solo si se pide.
+    const sixty = native ? settings.get('steady60') && heat.level < 2 : settings.get('smoothVideo') && !dark && heat.smoothVideo;
+    camera.setFps(sixty && !save ? 60 : 30);
     // Dentro de la app la cámara va debajo de la página: no hay nada suyo que desenfocar.
     root.classList.toggle('no-blur', Boolean(native) || save || !settings.get('glassBlur') || !heat.blur);
   }
@@ -941,6 +946,7 @@ function boot() {
     settings: { ...settings.all(), youtubeKey: settings.get('youtubeKey') ? 'puesta' : '', laptopCode: settings.get('laptopCode') ? 'puesto' : '' },
     settingsPersist: settings.persistent,
     benchmark: bench.state().report,
+    eyeTest,
     log: log.entries().slice(-60).map((entry) => ({ ...entry, time: new Date(entry.time).toISOString() })),
   });
 
@@ -1366,6 +1372,15 @@ function boot() {
   });
   watchHandGuide({ store, settings, onLine: badge.setGuide });
   const sphere = new Sphere(badge.canvas);
+  /** Lo que midió la última prueba de los ojos, para el diagnóstico. Las fotos se quedan en la app. */
+  let eyeTest = null;
+  async function testEyes() {
+    const result = await native.ask('eyes.probe').catch((error) => ({ ok: false, message: String(error?.message ?? error) }));
+    eyeTest = result;
+    if (result.ok) log.info('ojos', 'Prueba hecha', result);
+    else log.warn('ojos', 'La prueba no salió', result);
+    toast(result.ok ? 'Prueba de los ojos hecha' : `La prueba de los ojos no salió: ${result.message || 'sin motivo'}`);
+  }
   const panel = createSettingsPanel({
     settings,
     run,
@@ -1391,7 +1406,9 @@ function boot() {
         startEar();
       },
     }),
-    listening: { supported: speechIn.supported, ear: ear.supported, canWake: !isAppleMobile(), askConsent: () => consent.open() },
+    listening: { supported: speechIn.supported, ear: ear.supported, canWake: !isAppleMobile(), askConsent: () => consent.open(), ...(native ? { earNote: 'El micrófono queda abierto y te entiende el reconocedor de Apple: dentro del teléfono si tu idioma está bajado; si no, en sus servidores. Una luz naranja lo avisa' } : {}) },
+    onEyeTest: can(native, 'eyes') ? testEyes : null,
+    inApp: Boolean(native),
     onVoiceReport: () => announceReport(camera.state !== CameraState.OFF, true),
   });
   const dock = createDock({ store, settings, run });
@@ -1720,6 +1737,7 @@ function boot() {
     if (['uiScale', 'uiMargin', 'uiX', 'uiY', 'textScale', 'panelOpacity'].includes(key)) layout();
     if (['powerSave', 'reduceMotion'].includes(key)) syncPower();
     if (['smoothVideo', 'glassBlur'].includes(key)) syncEffects();
+    if (key === 'steady60') syncPower();
     if (key === 'compass') syncSensors();
     if (key === 'reduceMotion') root.classList.toggle('is-still', value);
     if (key === 'quality') camera.applyProfile(wantedProfile());
@@ -1805,7 +1823,7 @@ function boot() {
     const fpsVideo = frameMeter.value(now);
     const fpsRender = renderMeter.value(now);
     store.set({ fpsVideo, fpsRender, analysisHz: scheduler.stats('frame').hz });
-    const automatic = settings.get('quality') === 'auto' && !settings.get('powerSave');
+    const automatic = !native && settings.get('quality') === 'auto' && !settings.get('powerSave');
     if (automatic && camera.state === CameraState.LIVE && t - lastGovernor > 2000) {
       lastGovernor = t;
       const next = governor.sample({

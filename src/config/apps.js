@@ -9,6 +9,8 @@ const site = (item) => ({
   size: { w: 540, h: 306 },
   compact: { w: 500, h: 236 },
   roomy: 306,
+  // De pie, con los mandos debajo: el hueco queda como la pantalla de un teléfono.
+  turned: { w: 262, h: 520 },
   // Una web se lee mal en pequeño: nace más grande que una calculadora.
   zoom: 1.12,
   load: async () => {
@@ -36,6 +38,7 @@ const OWN = [
     icon: 'calculator',
     size: { w: 272, h: 372 },
     compact: { w: 420, h: 236 },
+    turned: { w: 272, h: 372 },
     load: () => import('../apps/calculator.js'),
   },
   {

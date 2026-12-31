@@ -541,6 +541,14 @@ export function registerSystemTools(tools, app) {
   });
 
   tools.register({
+    name: 'windows.turn',
+    title: 'Poner la ventana en vertical o en horizontal',
+    description: 'La ventana que se está usando. Sin decir cuál, cambia a la otra.',
+    parameters: object({ shape: { type: 'string', enum: ['tall', 'wide'] } }),
+    run: ({ shape = null } = {}) => activeWindow().turn(undefined, shape),
+  });
+
+  tools.register({
     name: 'windows.move',
     title: 'Mover la ventana activa',
     description: 'Un paso a un lado, arriba o abajo.',

@@ -124,6 +124,7 @@ const CONFIRM = {
   'windows.minimizeAll': (_, { status }) => (status.windows.minimized.length === status.windows.open.length ? L.windowsMinimized : null),
   'windows.restore': (_, { status }) => (status.windows.minimized.length ? null : L.windowsRestored),
   'windows.larger': () => L.windowLarger,
+  'windows.turn': (_, { value }) => both(value?.changed ? `Ventana en ${value.shape === 'tall' ? 'vertical' : 'horizontal'}.` : `Ya estaba en ${value?.shape === 'tall' ? 'vertical' : 'horizontal'}.`, L.windowMoved),
   'windows.smaller': () => L.windowSmaller,
   'windows.move': () => L.windowMoved,
   'windows.farther': () => L.windowFarther,
