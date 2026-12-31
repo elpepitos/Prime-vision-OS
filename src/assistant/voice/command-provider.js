@@ -103,6 +103,10 @@ const CONFIRM = {
   'lyrics.color': () => L.lyrics.color,
   'youtube.play': (_, { value }) => ({ silent: L.media.silent, touch: L.media.touch, consent: L.onScreen })[value?.outcome] ?? L.youtubePlay,
   'youtube.search': (_, { value }) => ({ found: L.youtubeFound, key: L.youtubeKey, consent: L.onScreen })[value?.outcome] ?? null,
+  'site.send': (_, { value }) => (value?.sent ? both('Enviado.', '') : null),
+  'site.scroll': () => both('', ''),
+  'site.back': () => both('', ''),
+  'site.search': () => L.youtubeFound,
   'photos.step': (_, { value }) => (value?.moved ? L.photo : L.photosEmpty),
   'ear.off': () => L.earOff,
   dictate: (_, { value }) => (value?.dictating ? L.dictate : null),
@@ -140,7 +144,7 @@ const CONFIRM = {
   'hands.one': () => L.oneHand,
   'hands.two': () => L.twoHands,
   calibrate: () => L.calibrate,
-  note: ({ args }, { value }) => (value?.saved ? both(`Anotado: ${lower(args.text)}.`, L.noted) : null),
+  note: ({ args }, { value }) => (value?.typed ? both(`Escrito: ${args.text}`, '') : value?.saved ? both(`Anotado: ${lower(args.text)}.`, L.noted) : null),
   'compass.on': (_, { status }) => {
     if (!status.ui.compass) return null;
     if (status.heading === null) return L.compassSearching;
@@ -178,7 +182,7 @@ const MODE_VERB = {
   mode: 'cambiar de modo', 'ui.hide': 'ocultar la interfaz', 'ui.show': 'mostrar la interfaz', 'modes.show': 'mostrar los modos',
   'power.on': 'activar el ahorro', 'power.off': 'quitar el ahorro', 'app.open': 'abrir esa ventana', 'app.close': 'cerrar esa ventana',
   'windows.closeAll': 'cerrar todas las ventanas', 'camera.off': 'detener la cámara', 'camera.on': 'encender la cámara', note: 'guardar la nota',
-  'compass.on': 'mostrar la brújula', 'windows.move': 'mover la ventana', view: 'cambiar la cámara', home: 'ir a Inicio', exit: 'salir', 'game.start': 'empezar el juego', 'game.stop': 'parar el juego', music: 'poner música', song: 'poner esa canción', 'lyrics.on': 'poner la letra', 'lyrics.off': 'quitar la letra', 'lyrics.follow': 'buscar esa letra', 'youtube.search': 'buscar en YouTube', dictate: 'abrir el dictado',
+  'compass.on': 'mostrar la brújula', 'windows.move': 'mover la ventana', view: 'cambiar la cámara', home: 'ir a Inicio', exit: 'salir', 'game.start': 'empezar el juego', 'game.stop': 'parar el juego', music: 'poner música', song: 'poner esa canción', 'lyrics.on': 'poner la letra', 'lyrics.off': 'quitar la letra', 'lyrics.follow': 'buscar esa letra', 'youtube.search': 'buscar en YouTube', 'site.send': 'enviarlo', 'site.scroll': 'mover la página', 'site.back': 'volver atrás', 'site.search': 'buscar eso', dictate: 'abrir el dictado',
 };
 
 /** Solo cifras leídas en ese momento. Lo que no se ha medido no se menciona. */
@@ -217,6 +221,7 @@ function talk(intent, pick) {
     case 'negated': return pick(L.negated);
     case 'forbidden': return L.forbidden;
     case 'pending': return L.pending;
+    case 'phoneOnly': return both('Eso solo va en la app de iPhone, señor.', L.onScreen);
     case 'bye': return pick(L.bye);
     case 'cancel': return pick(L.cancel);
     default: return '';

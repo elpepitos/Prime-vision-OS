@@ -88,3 +88,97 @@ export function createFloating({ space, element, home, getStage, getScale = () =
   }
   return { set, get inSpace() { return item !== null; } };
 }
+
+/** Cuánto hay que quedarse mirando «Salir». */
+const EXIT_MS = 1100;
+/** Lo que ocupa el botón a la vista, en grados desde su centro. */
+const EXIT_HALF = { yaw: 12, pitch: 7 };
+
+/**
+ * Salir de Stark sin manos y sin voz.
+ *
+ * El botón pegado a una esquina no se puede mirar: se va con la cabeza. Con la mirada baja a
+ * la habitación, justo por debajo de lo que se ve, y te sigue. Bajas la vista, te quedas
+ * mirándolo mientras se llena y sales. Pellizcar al aire lo sube hasta donde miras.
+ */
+export function createExitTether({ space, element, home, getStage, onExit }) {
+  let item = null;
+  let progress = 0;
+  let armed = true;
+  let raisedUntil = 0;
+  let still = { yaw: 0, pitch: 0, since: 0 };
+  let clock = 0;
+  const look = () => {
+    const { width, height } = getStage();
+    return space.directionAt(width / 2, height / 2);
+  };
+  /** Del centro de la vista a justo por debajo del borde. */
+  const below = () => (Math.atan((getStage().height / 2 + 34) / space.focal) * 180) / Math.PI;
+  function paint(value) {
+    if (value === progress) return;
+    progress = value;
+    element.style.setProperty('--fill', value.toFixed(3));
+    element.classList.toggle('is-filling', value > 0);
+  }
+  return {
+    get attached() {
+      return item !== null;
+    },
+    get progress() {
+      return progress;
+    },
+    setAttached(on) {
+      if (on === (item !== null)) return;
+      paint(0);
+      if (on) {
+        const { yaw, pitch } = look();
+        item = space.add(element, { yaw, pitch: Math.max(-80, pitch - below()), scale: 1.15 });
+        // Se entra mirando a cualquier parte: hasta que no se aparta la vista, no cuenta.
+        armed = false;
+        raisedUntil = 0;
+      } else {
+        space.remove(item);
+        element.classList.remove('space-item', 'is-behind');
+        element.style.transform = '';
+        home.append(element);
+        item = null;
+      }
+    },
+    /** Lo pone delante, un poco por debajo del centro, unos segundos. */
+    raise() {
+      if (!item) return;
+      const { yaw, pitch } = look();
+      space.move(item, { yaw, pitch: pitch - 11 });
+      raisedUntil = clock + 6000;
+      armed = true;
+    },
+    frame(t, dt) {
+      clock = t;
+      if (!item) return;
+      const now = look();
+      const away = { yaw: Math.abs(turn(item.now.yaw - now.yaw)), pitch: Math.abs(item.now.pitch - now.pitch) };
+      const aimed = away.yaw < EXIT_HALF.yaw && away.pitch < EXIT_HALF.pitch;
+      if (!aimed) armed = true;
+      if (aimed && armed) {
+        const next = Math.min(1, progress + Math.min(dt, 60) / EXIT_MS);
+        paint(next);
+        if (next < 1) return;
+        paint(0);
+        armed = false;
+        onExit();
+        return;
+      }
+      paint(Math.max(0, progress - dt / 300));
+      if (t < raisedUntil) return;
+      // Quieto mientras se baja la vista a por él; si se levanta, sube detrás, siempre por
+      // debajo de lo que se ve. Y si se ha quedado en medio de otra cosa, se aparta.
+      const { target } = item;
+      const depth = below();
+      if (Math.hypot(turn(now.yaw - still.yaw), now.pitch - still.pitch) > STILL_DEG) still = { ...now, since: t };
+      const inTheWay = !aimed && t - still.since > 2500 && now.pitch - target.pitch < depth * 0.8;
+      const pitch = inTheWay ? now.pitch - depth : clamp(target.pitch, now.pitch - depth - 5, now.pitch + 8);
+      const yaw = now.yaw + clamp(turn(target.yaw - now.yaw), -10, 10);
+      if (Math.abs(turn(yaw - target.yaw)) > 0.01 || Math.abs(pitch - target.pitch) > 0.01) space.move(item, { yaw: target.yaw + turn(yaw - target.yaw), pitch });
+    },
+  };
+}

@@ -82,8 +82,13 @@ export function createMode(ctx) {
   /** Entero entre la isla y los controles, aunque se agranden la interfaz o la letra. */
   function fit() {
     if (!item || home.hidden) return;
-    const free = room(ctx.getStage());
-    space.move(item, { scale: Math.min(ctx.getScale(), free.width / home.offsetWidth, free.height / home.offsetHeight) });
+    const stage = ctx.getStage();
+    const free = room(stage);
+    // La muesca se come un lado, y lo de enfrente va centrado: se quita lo mismo de los dos.
+    const { safeLeft, safeRight } = ctx.getSafe();
+    const notch = Math.max(safeLeft, safeRight);
+    const width = Math.min(free.width, stage.width - 2 * notch - 12);
+    space.move(item, { scale: Math.min(ctx.getScale(), width / home.offsetWidth, free.height / home.offsetHeight) });
   }
 
   return {

@@ -1,4 +1,5 @@
 import { BRAND } from '../../config/brand.js';
+import { getApp } from '../../config/apps.js';
 import { channelNamed } from '../../apps/media/channels.js';
 import { genreNamed } from '../../apps/music/stations.js';
 import { arithmetic } from './arithmetic.js';
@@ -63,6 +64,9 @@ const OBJECTS = {
   spotify: ['spotify', 'espotify', 'spoti', 'spot', 'espotifai', 'spotifai'],
   photos: ['galeria', 'fotos', 'mis fotos', 'fototeca', 'carrete'],
   browser: ['navegador', 'internet', 'google', 'safari'],
+  whatsapp: ['whatsapp', 'whats app', 'whatsap', 'wasap', 'guasap', 'watsap', 'wassap', 'wasapp', 'guatsap'],
+  discord: ['discord', 'discor', 'diskord', 'disco rd'],
+  instagram: ['instagram', 'insta', 'istagram', 'instagran'],
   cantani: ['cantani', 'cantanni', 'can tani', 'kantani', 'cantany', 'cantan y', 'cantania', 'letras flotantes'],
   music: ['musica', 'cancion', 'canciones', 'radio', 'emisora', 'emisoras'],
   translator: ['traductor', 'traduccion'],
@@ -106,8 +110,8 @@ function find(words, list, used) {
 
 const MODES = ['stark', 'reality', 'spatial', 'cinema', 'immersive'];
 /** Lo que se pide a menudo y no existe: se dice, en vez de no entenderlo. */
-const MISSING = ['browser', 'translator', 'scanner'];
-const APPS = { calculator: 'calculator', notes: 'notes', systemApp: 'system', youtube: 'youtube', tiktok: 'tiktok', spotify: 'spotify', cantani: 'cantani', photos: 'photos' };
+const MISSING = ['translator', 'scanner'];
+const APPS = { calculator: 'calculator', notes: 'notes', systemApp: 'system', youtube: 'youtube', tiktok: 'tiktok', spotify: 'spotify', cantani: 'cantani', photos: 'photos', whatsapp: 'whatsapp', discord: 'discord', instagram: 'instagram', browser: 'web' };
 
 const act = (id, tool, args = {}, extra = {}) => ({ id, tool, args, ...extra });
 const say = (id, extra = {}) => ({ id, tool: null, args: {}, ...extra });
@@ -146,6 +150,13 @@ function songNamed(text) {
 
 /** Frases enteras que no son órdenes de verbo y objeto. */
 const PHRASES = [
+  // Dentro de una web abierta: WhatsApp, Discord, Internet…
+  [/^(?:envia|enviar|envialo|enviala|enviaselo|mandalo|mandala|mandaselo|dale a enviar|(?:envia|manda) (?:el |ese |este )?mensaje)$/, () => act('site.send', 'site.send')],
+  [/^(?:pagina (?:anterior|atras)|(?:vuelve|regresa) a la pagina anterior)$/, () => act('site.back', 'site.back')],
+  [/^(?:baja|sigue bajando|desliza|desliza hacia abajo|baja (?:un poco|mas|la pagina|la pantalla)|mas abajo en la pagina)$/, () => act('site.scroll', 'site.scroll', { by: 0.7 })],
+  [/^(?:sube|sigue subiendo|desliza hacia arriba|sube (?:un poco|mas|la pagina|la pantalla)|mas arriba en la pagina)$/, () => act('site.scroll', 'site.scroll', { by: -0.7 })],
+  [/^(?:busca|buscame|buscar) (.+) en (?:internet|google|la web|el navegador)$/, ([, text]) => act('site.search', 'site.search', { site: 'web', query: text })],
+  [/^(?:busca|buscame|buscar) (.+) en (?:tiktok|tik tok|tictoc)$/, ([, text]) => act('site.search', 'site.search', { site: 'tiktok', query: text })],
   // Todo fuera: ventanas, controles y letreros. El dictado se come letras a menudo.
   [/^(?:(?:oculta|ocultar|oculte|ocultas|oculto|ocultalo|ocultame|ocultemos|culta|esconde|esconder|esconda|escondelo|quita|quitar|quite|quitalo|quitame|desaparece|desaparecer|limpia|limpiar|despeja|despejar|retira|saca) (?:me )?(?:lo )?(?:todo|todos|toda|todas las cosas|todo eso|todo esto|la pantalla|toda la pantalla|todo de la pantalla|todo lo (?:que hay|demas|de la pantalla))|pantalla limpia|fuera todo|todo fuera|que no se vea nada)$/, () => act('ui.hide', 'ui.set_visible', { visible: false })],
   [/^(?:(?:muestra|mostrar|muestrame|muestre|ensename|enseña|enseñame|devuelve|devuelveme|trae|regresa|vuelve a mostrar|vuelve a poner|pon|aparece) (?:lo )?(?:todo|todos)(?: otra vez| de nuevo)?|aparece|vuelve a aparecer|que vuelva todo|todo de vuelta)$/, () => act('ui.show', 'ui.set_visible', { visible: true })],
@@ -262,6 +273,7 @@ function resolve(verb, objects, words) {
 
   if (app) {
     const args = { app: APPS[app] };
+    if (!getApp(args.app)) return wants ? say('phoneOnly') : null;
     if (verb === 'close' || verb === 'hide' || verb === 'off') return act('app.close', 'windows.close', args);
     if (verb === 'minimize') return act('app.minimize', 'windows.minimize', args);
     if (wants) return act('app.open', 'windows.open', args);
@@ -357,7 +369,8 @@ function parseKnown(clean) {
 
   // Dictar una nota: todo lo que sigue es el contenido, no hay que interpretarlo.
   const note = /^(?:por favor )?(?:anota|anotame|apunta|apuntame|toma nota|escribe(?: en las notas)?|añade a las notas|agrega a las notas)(?: (?:de )?que| de| esto)? (.+)$/.exec(clean);
-  if (note) return act('note', 'notes.append', { text: note[1] }, { needsOriginal: true });
+  // «Escribe…» va a la web que se esté usando, si hay una; si no, a las notas, como siempre.
+  if (note) return act('note', 'notes.append', { text: note[1], ...(/^(?:por favor )?escribe (?!en las notas)/.test(clean) ? { typed: true } : {}) }, { needsOriginal: true });
 
   const words = clean.split(' ');
   const used = new Set();
@@ -427,10 +440,12 @@ const NOT_A_NAME = /^(?:cuan|como|cual|creo|claro|hazme|hasta|hace|hola|hoy|quie
  * ¿Va para él? Con el micrófono siempre abierto se oye de todo, así que hace falta su
  * nombre. Pero el nombre es lo que peor entiende el reconocedor («Gaby, abre las fotos»):
  * si la primera palabra se le parece en algo y lo que sigue es una orden entera, vale.
+ * @param first solo cuenta si la frase empieza por su nombre: «abre las notas, Jarvis» no
  * @returns {{ called: boolean, text: string }}
  */
-export function addressed(text) {
-  if (splitWake(text).called) return { called: true, text };
+export function addressed(text, { first = false } = {}) {
+  const wake = splitWake(text);
+  if (wake.called) return { called: wake.first || !first, text };
   const words = text.trim().split(/\s+/);
   for (const skip of [1, 2]) {
     if (words.length < skip + 2) break;

@@ -19,7 +19,7 @@ export const VIRTUAL_POINTER_ID = 9001;
 export const CURSOR_STATES = Object.freeze(['point', 'target', 'pinch', 'click', 'drag', 'lost']);
 
 const CONTROLS = 'button, [role="button"], a[href], input, select, textarea, summary, label';
-const SURFACES = '.window-bar, .window-grip, .immersive-canvas';
+const SURFACES = '.window-bar, .window-grip, .immersive-canvas, .site-hole';
 /** Un dedo en el aire no acierta como sobre el cristal: cerca de un botón, vale. */
 const MAGNET_PX = 26;
 /** Y una vez elegido, cuesta un poco más soltarlo que cogerlo. */

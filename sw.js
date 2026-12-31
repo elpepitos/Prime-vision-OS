@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = 'a13a4c9c9e51';
+const VERSION = '17d89fa5b815';
 const FILES = [
   './',
   './css/base.css',
@@ -44,6 +44,7 @@ const FILES = [
   './src/apps/music/stations.js',
   './src/apps/notes.js',
   './src/apps/photos.js',
+  './src/apps/site.js',
   './src/apps/spotify.js',
   './src/apps/system.js',
   './src/apps/tiktok.js',
@@ -81,6 +82,7 @@ const FILES = [
   './src/config/apps.js',
   './src/config/brand.js',
   './src/config/modes.js',
+  './src/config/sites.js',
   './src/core/benchmark.js',
   './src/core/capabilities.js',
   './src/core/emitter.js',
@@ -113,6 +115,7 @@ const FILES = [
   './src/native/native-ear.js',
   './src/native/native-hands.js',
   './src/native/native-voice.js',
+  './src/native/native-web.js',
   './src/native/shell.js',
   './src/pwa.js',
   './src/sensors/battery.js',

@@ -64,8 +64,8 @@ export const SCHEMA = Object.freeze({
   /** Micrófono siempre abierto y entendido en el propio teléfono: basta con decir «Jarvis». */
   ear: { type: 'boolean', initial: true },
   earLearned: { type: 'boolean', initial: false },
-  /** También obedece órdenes enteras sin su nombre delante. */
-  earFree: { type: 'boolean', initial: true },
+  /** También obedece órdenes enteras sin su nombre delante. De fábrica, no: solo si la frase empieza por «Jarvis». */
+  freeOrders: { type: 'boolean', initial: false },
   // Apagado hasta que la persona lea a dónde va su voz y lo acepte: es el dictado del navegador.
   voiceCommands: { type: 'boolean', initial: false },
   voiceMode: { type: 'enum', initial: 'button', options: ['button', 'chat', 'wake'] },
@@ -74,6 +74,9 @@ export const SCHEMA = Object.freeze({
   voiceName: { type: 'text', initial: 'jarvis', max: 80 },
   humor: { type: 'boolean', initial: true },
   windowsLearned: { type: 'boolean', initial: false },
+  typingLearned: { type: 'boolean', initial: false },
+  whatsappSeen: { type: 'boolean', initial: false },
+  discordSeen: { type: 'boolean', initial: false },
   // Cada uno se conecta a otra empresa: hasta que la persona lo acepte, no se carga nada.
   youtubeAllowed: { type: 'boolean', initial: false },
   tiktokAllowed: { type: 'boolean', initial: false },

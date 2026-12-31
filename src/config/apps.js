@@ -1,8 +1,27 @@
+import { SITES } from './sites.js';
+
+/** La app de iPhone sabe abrir webs enteras. Lo dice antes de que cargue nada. */
+const WEBS = Boolean(globalThis.__primeInfo?.features?.includes('web'));
+const site = (item) => ({
+  id: item.id,
+  name: item.name,
+  icon: item.icon,
+  size: { w: 540, h: 306 },
+  compact: { w: 500, h: 236 },
+  roomy: 306,
+  // Una web se lee mal en pequeño: nace más grande que una calculadora.
+  zoom: 1.12,
+  load: async () => {
+    const { mountSite } = await import('../apps/site.js');
+    return { mount: (host, context) => mountSite(item, host, context) };
+  },
+});
+
 /**
  * Aplicaciones del escritorio Spatial. Solo está lo que funciona: nada de iconos que abren
  * una disculpa.
  */
-export const APPS = Object.freeze([
+const OWN = [
   {
     id: 'notes',
     name: 'Notas',
@@ -77,7 +96,10 @@ export const APPS = Object.freeze([
     load: () => import('../apps/photos.js'),
   },
   { id: 'estela', name: 'Estela', icon: 'spark', opensGame: true },
-]);
+];
+
+/** En la app, YouTube y TikTok son los de verdad, y hay sitio para los demás. */
+export const APPS = Object.freeze(WEBS ? [...SITES.map(site), ...OWN.filter((app) => !SITES.some(({ id }) => id === app.id))] : OWN);
 
 export function getApp(id) {
   return APPS.find((app) => app.id === id) ?? null;

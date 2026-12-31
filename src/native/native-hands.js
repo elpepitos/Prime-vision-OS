@@ -77,7 +77,9 @@ export class NativeHandTracker {
       return { side, score: c, world: null, points: points.map((point) => ({ x: (point.x * w - seen.sx) / seen.sw, y: (point.y * h - seen.sy) / seen.sh, z: 0 })) };
     });
     this.#before = kept;
-    return { hands, delay: reading.age + TRIP_MS + performance.now() - reading.at, spent: reading.ms, image: null };
+    const since = TRIP_MS + performance.now() - reading.at;
+    // `late`: cuánto hace que se ve esa imagen. La app nueva la guarda hasta tener los puntos.
+    return { hands, delay: reading.age + since, late: (reading.late ?? reading.age) + since, spent: reading.ms, image: null };
   }
 
   dispose() {
@@ -88,4 +90,20 @@ export class NativeHandTracker {
     this.#native.ask('hands.stop').catch(() => {});
     this.backend = 'none';
   }
+}
+
+/**
+ * Los puntos los pinta la app encima de la imagen. Aquí solo se dice qué enseñar y a qué
+ * distancia se cierra la pinza, y solo cuando cambia.
+ */
+export function createPhoneDots(native, getFrame) {
+  let sent = '';
+  return ({ tips, bones }) => {
+    const { closeAt = 0.44, openAt = closeAt + 0.11 } = getFrame() ?? {};
+    const look = { tips, bones, close: Math.round(closeAt * 100) / 100, open: Math.round(openAt * 100) / 100 };
+    const text = JSON.stringify(look);
+    if (text === sent) return;
+    sent = text;
+    native.ask('hands.look', look).catch(() => { sent = ''; });
+  };
 }

@@ -12,7 +12,7 @@ const percent = (value) => `${Math.round(value * 100)} %`;
  * Ajustes. Vive fuera de la capa escalada: aunque alguien deje la interfaz
  * diminuta o descolocada, siempre puede volver aquí y arreglarlo.
  */
-export function createSettingsPanel({ settings, run, getSystem, tools, rack, bench, onClose, voiceSupported = false, voices = null, listening = { supported: false }, earCheck = () => null, onVoiceReport = () => {} }) {
+export function createSettingsPanel({ settings, run, getSystem, tools, rack, bench, onClose, voiceSupported = false, voices = null, listening = { supported: false }, earCheck = () => null, onVoiceReport = () => {}, onEyeTest = null }) {
   let section = 'display';
   const nav = h('div', { class: 'settings-nav', role: 'tablist', 'aria-label': 'Secciones de ajustes' });
   const body = h('div', { class: 'settings-body', role: 'tabpanel', tabIndex: 0 });
@@ -202,6 +202,10 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
           choice('dominantHand', 'Mano que apunta', [['auto', 'La primera que vea'], ['right', 'Derecha'], ['left', 'Izquierda']]),
           choice('handCount', 'Manos a seguir', [['one', 'Una'], ['two', 'Dos']], 'Dos permiten ampliar ventanas. Cuesta el doble; si el teléfono no llega, vuelve a una y avisa.'),
 
+          onEyeTest && heading('Los ojos, a prueba'),
+          onEyeTest && note('Todavía no se apunta con los ojos. Esta prueba enciende las dos cámaras a la vez y hace seis fotos de tus ojos dentro de las gafas, para saber si se puede. Tienes 15 segundos para ponértelas. Las fotos no salen del teléfono si no las compartes tú.'),
+          onEyeTest && action('Probar la cámara de los ojos', () => { close(); onEyeTest(); }, 'is-wide'),
+
           heading('Pulsar sin pinza'),
           toggle('dwell', 'Selección por permanencia', 'Deja el cursor quieto sobre un botón hasta que el círculo se cierre'),
           range('dwellSeconds', 'Tiempo de espera', (v) => `${formatNumber(v, 1)} s`),
@@ -252,8 +256,8 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
         const installed = voices?.voices() ?? [];
         return [
           note(sphere.message),
-          listening.ear && toggle('ear', `Oír «${BRAND.assistant}» sin tocar nada`, 'El micrófono queda abierto y todo se entiende dentro del teléfono: ni el audio ni el texto salen de él. Una luz naranja lo avisa'),
-          listening.ear && toggle('earFree', 'Obedecer también sin decir su nombre', 'Solo órdenes enteras, como «prende la linterna»'),
+          listening.ear && toggle('ear', `Oír «${BRAND.assistant}» sin tocar nada`, listening.earNote ?? 'El micrófono queda abierto y todo se entiende dentro del teléfono: ni el audio ni el texto salen de él. Una luz naranja lo avisa'),
+          listening.ear && toggle('freeOrders', 'Obedecer también sin decir su nombre', 'Apagado, solo hace caso a las frases que empiezan por «Jarvis»'),
           listening.ear && heading('Prueba del oído'),
           listening.ear && earCheck(),
           h('label', { class: 'field field-toggle' }, h('span', {}, 'Dictado del navegador', h('small', { text: 'Toca la esfera y habla. Se usa si el otro está apagado' })), listen),
