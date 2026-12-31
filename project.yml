@@ -37,6 +37,7 @@ targets:
         UIUserInterfaceStyle: Dark
         CADisableMinimumFrameDurationOnPhone: true
         NSCameraUsageDescription: Muestra la habitación y sigue tus manos. La imagen no se graba ni sale del teléfono.
+        NSPhotoLibraryAddUsageDescription: Solo si pulsas «Guardar imagen» al compartir la prueba de los ojos.
         NSMicrophoneUsageDescription: Para que JARVIS te oiga. No se graba nada.
         NSSpeechRecognitionUsageDescription: Para entender lo que le dices a JARVIS.
         NSMotionUsageDescription: Para que las ventanas se queden quietas en la habitación cuando giras la cabeza.

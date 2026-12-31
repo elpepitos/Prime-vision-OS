@@ -244,7 +244,14 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
     func reload(id: String) { pages[id]?.web.reload() }
 
     #if DEBUG
-    /// Solo en el ensayo: cómo se ve la página, para comprobarlo sin iPhone.
+    /// Solo en el ensayo: qué dice la página y cómo se ve, para comprobarlo sin iPhone.
+    func words(id: String, done: @escaping (Payload) -> Void) {
+        guard let web = pages[id]?.web else { return done(["ok": false]) }
+        web.callAsyncJavaScript("return { ok: true, href: location.href, text: document.body.innerText.slice(0, 900), links: [...document.querySelectorAll('a,button,[role=button]')].map((e) => `${e.innerText.trim()} -> ${e.href ?? ''}`).slice(0, 14), width: innerWidth, screen: [screen.width, screen.height], touch: navigator.maxTouchPoints, ua: navigator.userAgent }", arguments: [:], in: nil, in: .defaultClient) { result in
+            done((try? result.get()) as? Payload ?? ["ok": false])
+        }
+    }
+
     func photo(id: String, to file: String, done: @escaping (Bool) -> Void) {
         guard let web = pages[id]?.web else { return done(false) }
         web.takeSnapshot(with: nil) { image, _ in

@@ -190,6 +190,24 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         }
     }
 
+    /// Suelta la cámara un rato para otro uso, sin darla por apagada.
+    func lend(then next: @escaping () -> Void) {
+        queue.async {
+            self.onState?("interrupted")
+            self.apply { if $0.hasTorch { $0.torchMode = .off } }
+            if self.session.isRunning { self.session.stopRunning() }
+            DispatchQueue.main.async(execute: next)
+        }
+    }
+
+    func takeBack() {
+        queue.async {
+            guard self.wantsRunning else { return }
+            self.session.startRunning()
+            self.onState?(self.session.isRunning ? "resumed" : "ended")
+        }
+    }
+
     /// Imágenes por segundo desde la última vez que se preguntó.
     func measuredFps() -> Double {
         let now = CACurrentMediaTime()

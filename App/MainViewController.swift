@@ -16,6 +16,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private var pipeline: Pipeline?
     private var shelf: WebShelf!
     private let dots = FingerDots()
+    private var eyes: EyeProbe?
     private var rehearsal: Rehearsal?
     private var retry: UIStackView?
     private var stateTimer: Timer?
@@ -109,7 +110,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             "version": version, "ios": UIDevice.current.systemVersion, "model": PhoneState.model,
             "battery": phone.battery, "thermal": phone.thermalLevel, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             // Lo que sabe hacer esta versión: la página se actualiza sola y la app, no.
-            "features": ["web"] + (pipeline == nil ? [] : ["dots"]),
+            "features": ["web"] + (pipeline == nil ? [] : ["dots"]) + (EyeProbe.possible ? ["eyes"] : []),
             "otherAudio": AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint,
             "cameras": (CameraController.hasUltra || rehearsing ? [["id": "ultra", "label": "Cámara ultra gran angular posterior"]] : []) + [["id": "wide", "label": "Cámara trasera"]],
         ]
@@ -148,6 +149,15 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         }
         bridge.on("camera.torch") { [unowned self] args, answer in self.camera.setTorch(args["on"] as? Bool ?? false, answer: answer) }
         bridge.on("camera.frame") { [unowned self] args, answer in self.camera.snapshot(width: max(64, min(1280, args["width"] as? Int ?? 320)), answer: answer) }
+
+        // Las dos cámaras a la vez piden otra sesión: la de siempre se aparta y vuelve al acabar.
+        bridge.on("eyes.probe") { [unowned self] _, answer in
+            let probe = self.eyes ?? EyeProbe()
+            self.eyes = probe
+            self.camera.lend {
+                probe.run(from: self, whenDone: { [weak self] in self?.camera.takeBack() }, answer: answer)
+            }
+        }
 
         bridge.on("hands.start") { [unowned self] args, answer in
             self.hands.set(count: args["count"] as? Int ?? 2)
@@ -269,6 +279,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         with("web.media") { [unowned self] id, args, answer in self.shelf.run(id, "await media(action)", ["action": args["action"] as? String ?? ""], answer: answer) }
         #if DEBUG
         if let folder = ProcessInfo.processInfo.environment["PRIME_FOTOS"] {
+            with("web.words") { [unowned self] id, _, answer in self.shelf.words(id: id, done: answer) }
             with("web.photo") { [unowned self] id, args, answer in self.shelf.photo(id: id, to: "\(folder)/web-\(args["name"] as? String ?? id).jpg") { answer(["ok": $0]) } }
         }
         #endif
