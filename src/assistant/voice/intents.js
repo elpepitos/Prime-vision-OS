@@ -440,10 +440,12 @@ const NOT_A_NAME = /^(?:cuan|como|cual|creo|claro|hazme|hasta|hace|hola|hoy|quie
  * ¿Va para él? Con el micrófono siempre abierto se oye de todo, así que hace falta su
  * nombre. Pero el nombre es lo que peor entiende el reconocedor («Gaby, abre las fotos»):
  * si la primera palabra se le parece en algo y lo que sigue es una orden entera, vale.
+ * @param first solo cuenta si la frase empieza por su nombre: «abre las notas, Jarvis» no
  * @returns {{ called: boolean, text: string }}
  */
-export function addressed(text) {
-  if (splitWake(text).called) return { called: true, text };
+export function addressed(text, { first = false } = {}) {
+  const wake = splitWake(text);
+  if (wake.called) return { called: wake.first || !first, text };
   const words = text.trim().split(/\s+/);
   for (const skip of [1, 2]) {
     if (words.length < skip + 2) break;

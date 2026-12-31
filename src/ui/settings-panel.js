@@ -253,7 +253,7 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
         return [
           note(sphere.message),
           listening.ear && toggle('ear', `Oír «${BRAND.assistant}» sin tocar nada`, 'El micrófono queda abierto y todo se entiende dentro del teléfono: ni el audio ni el texto salen de él. Una luz naranja lo avisa'),
-          listening.ear && toggle('earFree', 'Obedecer también sin decir su nombre', 'Solo órdenes enteras, como «prende la linterna»'),
+          listening.ear && toggle('freeOrders', 'Obedecer también sin decir su nombre', 'Apagado, solo hace caso a las frases que empiezan por «Jarvis»'),
           listening.ear && heading('Prueba del oído'),
           listening.ear && earCheck(),
           h('label', { class: 'field field-toggle' }, h('span', {}, 'Dictado del navegador', h('small', { text: 'Toca la esfera y habla. Se usa si el otro está apagado' })), listen),

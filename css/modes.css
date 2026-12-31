@@ -1573,6 +1573,7 @@
 }
 
 .site-side .btn {
+  width: 42px;
   min-width: 42px;
   min-height: 42px;
   padding: 0;

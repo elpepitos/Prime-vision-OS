@@ -10,7 +10,7 @@ const site = (item) => ({
   compact: { w: 500, h: 236 },
   roomy: 306,
   // Una web se lee mal en pequeño: nace más grande que una calculadora.
-  zoom: 1.2,
+  zoom: 1.12,
   load: async () => {
     const { mountSite } = await import('../apps/site.js');
     return { mount: (host, context) => mountSite(item, host, context) };

@@ -1,5 +1,6 @@
 import { BRAND } from '../../config/brand.js';
 import { APPS } from '../../config/apps.js';
+import { siteOf } from '../../config/sites.js';
 import { MODES } from '../../config/modes.js';
 import { OBJECTS } from '../../vision/objects/names.js';
 
@@ -145,8 +146,8 @@ export const L = Object.freeze({
     cantani: ['Cantani a su servicio, señor.', 'Cantani, señor. Usted pone la música.'],
     photos: ['Sus fotos, señor.', 'Fotos abiertas, señor.'],
     calculator: ['Calculadora abierta, señor.', 'La calculadora, señor.', 'Números a su servicio.'],
-  })[id] ?? `${name} abierta, señor.`),
-  appClosed: each(ready, (name, id) => ({ notes: 'He cerrado las notas.', system: 'He cerrado el panel de sistema.', youtube: 'He cerrado YouTube.', tiktok: 'He cerrado TikTok.', spotify: 'He cerrado Spotify.', cantani: 'He cerrado Cantani.', photos: 'He cerrado las fotos.' })[id] ?? `He cerrado la ${name.toLowerCase()}.`),
+  })[id] ?? (siteOf(id) ? `${name} abierto, señor.` : `${name} abierta, señor.`)),
+  appClosed: each(ready, (name, id) => ({ notes: 'He cerrado las notas.', system: 'He cerrado el panel de sistema.', youtube: 'He cerrado YouTube.', tiktok: 'He cerrado TikTok.', spotify: 'He cerrado Spotify.', cantani: 'He cerrado Cantani.', photos: 'He cerrado las fotos.' })[id] ?? (siteOf(id) ? `He cerrado ${name}.` : `He cerrado la ${name.toLowerCase()}.`)),
   appMinimized: ['Minimizada, señor.', 'Apartada, señor.'],
   windowClosed: ['Ventana cerrada, señor.', 'Cerrada, señor.', 'Hecho, señor.'],
   windowsClosed: ['He cerrado todas las ventanas, señor.', 'Todo cerrado, señor.', 'Mesa limpia, señor.'],

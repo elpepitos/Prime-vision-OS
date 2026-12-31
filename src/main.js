@@ -988,7 +988,7 @@ function boot() {
     native,
     log,
     needsName: () => !voice.expecting && !store.get().dictating,
-    isCalled: (text) => addressed(text).called || splitWake(text).called || (settings.get('earFree') && plainOrder(text)),
+    isCalled: (text) => (settings.get('freeOrders') ? addressed(text).called || plainOrder(text) : addressed(text, { first: true }).called),
     onProgress: (value) => {
       // De uno en uno por ciento: cada aviso vuelve a pintar la isla.
       const progress = Math.floor(value * 100) / 100;
@@ -1029,8 +1029,9 @@ function boot() {
       if (store.get().dictating) return dictation(texts[0], onMine);
       let heard = texts;
       if (onlyIfCalled) {
-        const mine = texts.map(addressed).find((item) => item.called)
-          ?? (settings.get('earFree') && plainOrder(texts[0]) ? { text: texts[0], free: true } : null);
+        const free = settings.get('freeOrders');
+        const mine = texts.map((text) => addressed(text, { first: !free })).find((item) => item.called)
+          ?? (free && plainOrder(texts[0]) ? { text: texts[0], free: true } : null);
         if (!mine) return null;
         onMine?.(mine.text);
         if (!mine.free && !splitWake(mine.text).rest) return { text: pick(L.called), expecting: true };

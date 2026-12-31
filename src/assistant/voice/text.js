@@ -45,13 +45,13 @@ const GLUED = /^((?:[jygckh]|ch|ll)?[ae]r[bv][iy]s?) sabe(?= )/;
 /**
  * Separa la llamada del resto. "oye Jarvis, abre las notas" → "abre las notas".
  * También vale al final: "abre las notas, Jarvis".
- * @returns {{ called: boolean, rest: string }}
+ * @returns {{ called: boolean, first: boolean, rest: string }} `first`: la frase empieza por él
  */
 export function splitWake(text) {
   const clean = normalize(text).replace(/^(?:y|la|que|ya|a|eh) (?=(?:[jygckh]|ch|ll)?[ae]r[bv][iy])/, '').replace(GLUED, '$1 abre');
   const match = new RegExp(`(?:^|\\s)(?:${WAKE.join('|')}|${SOUNDS_LIKE})(?=\\s|$)`).exec(clean);
-  if (!match) return { called: false, rest: clean };
+  if (!match) return { called: false, first: false, rest: clean };
   const before = clean.slice(0, match.index).replace(/^(oye|hey|ey|eh|ok|okey|hola)\b/, '').trim();
   const after = clean.slice(match.index + match[0].length).trim();
-  return { called: true, rest: after || before };
+  return { called: true, first: !before, rest: after || before };
 }
