@@ -162,6 +162,9 @@ const PHRASES = [
   [/^(?:(?:muestra|mostrar|muestrame|muestre|ensename|enseña|enseñame|devuelve|devuelveme|trae|regresa|vuelve a mostrar|vuelve a poner|pon|aparece) (?:lo )?(?:todo|todos)(?: otra vez| de nuevo)?|aparece|vuelve a aparecer|que vuelva todo|todo de vuelta)$/, () => act('ui.show', 'ui.set_visible', { visible: true })],
   [/^(?:(?:mueve|mover|mueva|muevela|muevelo|mueve la|mueve la la|pon|ponla|pasa|pasala|lleva|llevala|corre|correla|desplaza|sube|subela|baja|bajala)(?: (?:la|esta|esa) (?:ventana|nota|calculadora)| las notas)? )?(?:un poco |mas )*(?:a la |hacia la |para la |a mano |hacia |para )?(izquierda|derecha|arriba|abajo)(?: un poco)?$/, (match) => act('windows.move', 'windows.move', { direction: { izquierda: 'left', derecha: 'right', arriba: 'up', abajo: 'down' }[match[1]] })],
   [/^(?:hazla|hazlo|ponla|ponlo|haz la ventana|pon la ventana|la ventana|la quiero|quiero la ventana)? ?(?:un poco |mucho )?mas (?:grande|grandes)$/, () => act('windows.larger', 'windows.scale', { factor: 1.25 })],
+  [/^(?:pon|ponla|ponlo|ponme|poner|gira|girala|giralo|cambia|cambiala|cambialo|voltea|volteala|hazla|quiero|la quiero)?(?: (?:la|el|esta|esa) (?:ventana|pestaña|pantalla|app|aplicacion|pagina))?(?: ?a | ?en | ?de )?(?: ?modo | ?formato )? ?(?:vertical|pie)$/, () => act('windows.turn', 'windows.turn', { shape: 'tall' })],
+  [/^(?:pon|ponla|ponlo|ponme|poner|gira|girala|giralo|cambia|cambiala|cambialo|voltea|volteala|hazla|quiero|la quiero)?(?: (?:la|el|esta|esa) (?:ventana|pestaña|pantalla|app|aplicacion|pagina))?(?: ?a | ?en )?(?: ?modo | ?formato )? ?(?:horizontal|apaisada|apaisado)$/, () => act('windows.turn', 'windows.turn', { shape: 'wide' })],
+  [/^(?:gira|girala|voltea|volteala)(?: (?:la|esta|esa) (?:ventana|pestaña))?$/, () => act('windows.turn', 'windows.turn')],
   [/^(?:hazla|hazlo|ponla|ponlo|haz la ventana|pon la ventana|la ventana|la quiero|quiero la ventana)? ?(?:un poco |mucho )?mas (?:pequeña|pequeñas|pequeño|chica|chiquita|chico)$/, () => act('windows.smaller', 'windows.scale', { factor: 0.8 })],
   // Lejos y cerca, sin decir qué: la ventana que se está usando.
   [/^(?:(?:alejala|alejalo|aleja|alejar|manda|mandala|llevala|ponla|muevela|empuja|empujala) ?)?(?:(?:la|esta|esa) (?:ventana|pestaña|nota|calculadora) ?)?(?:un poco |mucho )?(?:mas lejos|lejos|al fondo|hacia (?:atras|el fondo)|para atras|aleja la|alejala|alejalo)(?: un poco| mas)?$|^(?:aleja|alejar|alejala|alejalo|empuja|empujala)(?: (?:la|esta|esa) (?:ventana|pestaña|nota|calculadora))?(?: un poco| mas)?$/, () => act('windows.farther', 'windows.distance', { direction: 'farther' })],
@@ -276,7 +279,9 @@ function resolve(verb, objects, words) {
     if (!getApp(args.app)) return wants ? say('phoneOnly') : null;
     if (verb === 'close' || verb === 'hide' || verb === 'off') return act('app.close', 'windows.close', args);
     if (verb === 'minimize') return act('app.minimize', 'windows.minimize', args);
-    if (wants) return act('app.open', 'windows.open', args);
+    // «Pon TikTok en vertical»: abrirla, si no lo está, y girarla.
+    if (words.some((word) => /^(?:vertical|horizontal|apaisad[ao])$/.test(word))) args.shape = words.includes('vertical') ? 'tall' : 'wide';
+    if (wants || args.shape) return act('app.open', 'windows.open', args);
   }
   if (has('allWindows', 'window')) {
     const all = has('allWindows') || words.includes('ventanas') || words.includes('pestañas') || words.includes('paneles') || words.includes('todo');
@@ -508,6 +513,7 @@ export const EXAMPLES = Object.freeze([
   '¿Cómo están los sistemas?',
   'Mueve la ventana a la derecha',
   'Hazla más grande',
+  'Ponla en vertical',
   'Aléjala',
   'Fíjala ahí',
   'Enciende la linterna',

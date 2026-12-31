@@ -440,9 +440,10 @@ export function registerSystemTools(tools, app) {
     name: 'windows.open',
     title: 'Abrir una ventana',
     description: 'Abre una aplicación del escritorio Spatial.',
-    parameters: object({ app: { type: 'string', enum: APPS.filter((item) => item.load).map((item) => item.id) } }),
-    run: async ({ app: id }) => {
+    parameters: object({ app: { type: 'string', enum: APPS.filter((item) => item.load).map((item) => item.id) }, shape: { type: 'string', enum: ['tall', 'wide'] } }, ['app']),
+    run: async ({ app: id, shape = null }) => {
       await openApp(id);
+      if (shape) app.windows()?.turn(id, shape);
       return { open: app.windows()?.openIds ?? [] };
     },
   });
@@ -538,6 +539,14 @@ export function registerSystemTools(tools, app) {
       manager.scaleTo(factor);
       manager.endScale();
     },
+  });
+
+  tools.register({
+    name: 'windows.turn',
+    title: 'Poner la ventana en vertical o en horizontal',
+    description: 'La ventana que se está usando. Sin decir cuál, cambia a la otra.',
+    parameters: object({ shape: { type: 'string', enum: ['tall', 'wide'] } }, []),
+    run: ({ shape = null } = {}) => activeWindow().turn(undefined, shape),
   });
 
   tools.register({

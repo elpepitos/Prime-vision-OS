@@ -11,12 +11,17 @@ const GAP = 26;
 /** Alto que se permite cuando la vista puede ir a buscarlo. */
 const ROOMY = 250;
 /** La barra de una ventana estrecha sobresale por los lados. */
-const BAR_WIDTH = 300;
+const BAR_WIDTH = 360;
 /** Qué parte de una fijada tiene que estar tapada para que se apague. */
 const COVERED = 0.2;
 const SCALE = { min: 0.6, max: 1.9 };
+/** Apuntando con la cabeza se puede mirar por partes: ahí caben de pared. */
+const WALL = 3.2;
 /** Tamaños por los que pasa el botón. */
-const STEPS = [0.75, 1, 1.3, 1.65];
+const STEPS = [0.75, 1, 1.35, 1.8];
+const WALL_STEPS = [...STEPS, 2.4, WALL];
+/** De pie, como un teléfono. Más alta que la pantalla no: se tiene que ver entera al girarla. */
+const TALL = { w: 256, h: 456 };
 /** Lo que hay que mover la mano o el dedo para que deje de ser una pulsación. */
 const GRAB_PX = 12;
 const NUDGE = { left: [-20, 0], right: [20, 0], up: [0, 10], down: [0, -10] };
@@ -118,6 +123,7 @@ export class WindowManager {
       button({ label: `Cerrar ${app.name}`, iconName: 'close', onClick: () => this.close(app.id) }),
       h('span', { class: 'window-handle', text: app.name }),
       button({ label: `Cambiar el tamaño de ${app.name}`, iconName: 'resize', onClick: () => this.stepScale(app.id) }),
+      button({ label: `Poner ${app.name} en vertical`, iconName: 'rotate', className: 'window-turn', onClick: () => this.turn(app.id) }),
       button({ label: `Fijar ${app.name} aquí`, iconName: 'pin', pressed: false, className: 'window-pin', onClick: () => this.pin(app.id) }),
       button({ label: `Minimizar ${app.name}`, iconName: 'minus', onClick: () => this.minimize(app.id) }),
     );
@@ -129,9 +135,12 @@ export class WindowManager {
     const scale = this.#getScale();
     const free = Math.max(room(stage).height / scale - BAR, this.#roomy() ? app.roomy ?? ROOMY : 0);
     const wanted = app.compact && app.size.h > free ? app.compact : app.size;
-    const size = { w: Math.min(wanted.w, (stage.width * 0.9) / scale), h: clamp(wanted.h, MIN.h, Math.max(MIN.h, free)) };
-    const entry = { id: app.id, minWidth: app.minWidth ?? MIN.w, name: app.name, icon: app.icon, element, size, item: null, zoom: at?.zoom ?? app.zoom ?? 1, distance: at?.distance ?? 1, pinned: Boolean(at), minimized: false, moved: Boolean(at), order: 0, dispose: null };
-    this.#measure(entry);
+    const flat = { w: Math.min(wanted.w, (stage.width * 0.9) / scale), h: clamp(wanted.h, MIN.h, Math.max(MIN.h, free)) };
+    // Una calculadora ya nace de pie: girarla es tumbarla.
+    const born = flat.h > flat.w ? 'tall' : 'wide';
+    const shape = at?.shape ?? born;
+    const entry = { id: app.id, minWidth: app.minWidth ?? MIN.w, name: app.name, icon: app.icon, element, flat, born, other: app.turned ?? null, shape, size: null, item: null, zoom: at?.zoom ?? app.zoom ?? 1, distance: at?.distance ?? 1, pinned: Boolean(at), minimized: false, moved: Boolean(at), order: 0, dispose: null };
+    this.#form(entry);
     const place = at ? { yaw: at.yaw, pitch: at.pitch } : this.#gaze();
     entry.item = this.#space.add(element, { ...place, scale: scale * entry.zoom, distance: entry.distance });
     this.#windows.set(app.id, entry);
@@ -245,10 +254,14 @@ export class WindowManager {
     return entry?.id ?? null;
   }
 
+  get #most() {
+    return this.#roomy() ? WALL : SCALE.max;
+  }
+
   scaleTo(factor) {
     if (!this.#scaling) return;
     const { entry, zoom } = this.#scaling;
-    entry.zoom = clamp(zoom * factor, SCALE.min, SCALE.max);
+    entry.zoom = clamp(zoom * factor, SCALE.min, this.#most);
     this.#space.move(entry.item, { scale: entry.zoom * this.#getScale() });
   }
 
@@ -261,12 +274,37 @@ export class WindowManager {
   stepScale(id = this.activeId) {
     const entry = this.#windows.get(id);
     if (!entry) return null;
-    entry.zoom = STEPS.find((step) => step > entry.zoom + 0.04) ?? STEPS[0];
+    const steps = this.#roomy() ? WALL_STEPS : STEPS;
+    entry.zoom = steps.find((step) => step > entry.zoom + 0.04) ?? steps[0];
     this.#space.move(entry.item, { scale: entry.zoom * this.#getScale() });
     if (!entry.moved) this.#arrange(entry);
     this.#keepBar(entry);
     this.#onUse('resize');
     return entry.zoom;
+  }
+
+  /**
+   * De horizontal a vertical, o al revés, sin moverse de su sitio.
+   * @param shape 'tall' o 'wide'; si falta, la otra
+   * @returns { app, shape, changed }, o null si no hay ventana
+   */
+  turn(id = this.activeId, shape = null) {
+    const entry = this.#windows.get(id);
+    if (!entry) return null;
+    const next = shape ?? (entry.shape === 'tall' ? 'wide' : 'tall');
+    if (next === entry.shape) return { app: entry.id, shape: next, changed: false };
+    entry.shape = next;
+    this.#form(entry);
+    const scale = this.#getScale();
+    const free = (room(this.#getStage()).height + 40) / ((entry.size.h + BAR) * scale);
+    // Pudiendo mirar arriba y abajo no hace falta que quepa de una vez: mejor grande.
+    entry.zoom = clamp(next === 'tall' ? Math.min(1, Math.max(free, this.#roomy() ? 0.82 : 0)) : 1, SCALE.min, this.#most);
+    this.#space.move(entry.item, { scale: entry.zoom * scale });
+    if (!entry.moved) this.#arrange(entry);
+    this.#keepBar(entry);
+    if (entry.pinned) this.#places?.keep(entry.id, this.placeOf(entry.id));
+    this.#onUse('turn');
+    return { app: entry.id, shape: next, changed: true };
   }
 
   /** Un paso más lejos o más cerca. */
@@ -338,7 +376,7 @@ export class WindowManager {
     const entry = this.#windows.get(id);
     if (!entry) return null;
     const { yaw, pitch } = entry.item.target;
-    return { yaw, pitch, distance: entry.distance, zoom: entry.zoom };
+    return { yaw, pitch, distance: entry.distance, zoom: entry.zoom, shape: entry.shape };
   }
 
   /** Corrige hacia dónde queda una fijada, cuando la referencia de giro ha cambiado. */
@@ -370,8 +408,10 @@ export class WindowManager {
     const stage = this.#getStage();
     const scale = this.#getScale();
     for (const entry of this.#windows.values()) {
+      // Una puesta de pie se sale por arriba y por abajo a propósito, si se puede mirar allí.
+      const tall = entry.shape !== entry.born || this.#roomy() ? entry.size.h : 0;
       entry.size.w = clamp(entry.size.w, entry.minWidth, Math.max(entry.minWidth, (stage.width * 0.94) / scale));
-      entry.size.h = clamp(entry.size.h, MIN.h, Math.max(MIN.h, (stage.height - 90) / scale));
+      entry.size.h = clamp(entry.size.h, MIN.h, Math.max(MIN.h, (stage.height - 90) / scale, tall));
       this.#measure(entry);
       this.#space.move(entry.item, { scale: entry.zoom * scale });
     }
@@ -390,7 +430,7 @@ export class WindowManager {
     // El centro no se mueve y la esquina va con el dedo: crece todo, letra incluida.
     const center = this.#centerOf(entry);
     const reach = Math.hypot(x - center.x, y - center.y);
-    entry.zoom = clamp((grab.zoom * reach) / grab.reach, SCALE.min, SCALE.max);
+    entry.zoom = clamp((grab.zoom * reach) / grab.reach, SCALE.min, this.#most);
     this.#space.move(entry.item, { scale: entry.zoom * this.#getScale() });
   }
 
@@ -467,6 +507,16 @@ export class WindowManager {
     });
     const shift = fits ? 0 : centers[Math.max(0, row.indexOf(front))];
     row.forEach((entry, i) => this.#space.move(entry.item, { yaw: gaze.yaw + angle(centers[i] - shift), pitch: gaze.pitch }));
+  }
+
+  /** Las medidas que tocan según esté de pie o tumbada. */
+  #form(entry) {
+    const { shape, born, flat, other } = entry;
+    entry.size = shape === born ? { ...flat } : { ...(other ?? (shape === 'tall' ? TALL : { w: Math.max(flat.h, 420), h: 240 })) };
+    entry.element.classList.toggle('is-tall', shape === 'tall');
+    const turn = entry.element.querySelector('.window-turn');
+    turn?.setAttribute('aria-label', `Poner ${entry.name} en ${shape === 'tall' ? 'horizontal' : 'vertical'}`);
+    this.#measure(entry);
   }
 
   #measure({ element, size }) {

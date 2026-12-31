@@ -12,7 +12,7 @@ const percent = (value) => `${Math.round(value * 100)} %`;
  * Ajustes. Vive fuera de la capa escalada: aunque alguien deje la interfaz
  * diminuta o descolocada, siempre puede volver aquí y arreglarlo.
  */
-export function createSettingsPanel({ settings, run, getSystem, tools, rack, bench, onClose, voiceSupported = false, voices = null, listening = { supported: false }, earCheck = () => null, onVoiceReport = () => {}, onEyeTest = null }) {
+export function createSettingsPanel({ settings, run, getSystem, tools, rack, bench, onClose, voiceSupported = false, voices = null, listening = { supported: false }, earCheck = () => null, onVoiceReport = () => {}, onEyeTest = null, inApp = false }) {
   let section = 'display';
   const nav = h('div', { class: 'settings-nav', role: 'tablist', 'aria-label': 'Secciones de ajustes' });
   const body = h('div', { class: 'settings-body', role: 'tabpanel', tabIndex: 0 });
@@ -165,7 +165,9 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
             ['auto', 'Automática'],
             ...Object.values(PROFILES).map((profile) => [profile.id, `${profile.name}, ${profile.height}p`]),
           ], 'Automática baja la resolución si el teléfono no llega'),
-          toggle('smoothVideo', 'Imagen a 60 por segundo', 'Más fluida, pero calienta mucho el teléfono. Vuelve sola a 30 si no llega'),
+          inApp
+            ? toggle('steady60', 'Imagen a 60 por segundo', 'Más fluida. Baja a 30 si el teléfono dice que está caliente, y vuelve al enfriarse')
+            : toggle('smoothVideo', 'Imagen a 60 por segundo', 'Más fluida, pero calienta mucho el teléfono. Vuelve sola a 30 si no llega'),
           note(
             camera.zoomModel.mode === 'native'
               ? `Zoom de la cámara, de ${formatNumber(camera.zoomModel.min, 1)}× a ${formatNumber(camera.zoomModel.max, 1)}×.`

@@ -57,6 +57,8 @@ export const SCHEMA = Object.freeze({
   anchorTune: { type: 'number', initial: 1, min: 0.75, max: 1.3, step: 0.05 },
   /** Cámara a 60: más suave y mucho más calor. A petición. */
   smoothVideo: { type: 'boolean', initial: false },
+  /** En la app de iPhone, la cámara a 60 por segundo. Baja a 30 si iOS dice que está caliente. */
+  steady60: { type: 'boolean', initial: true },
   glassBlur: { type: 'boolean', initial: true },
   handInFront: { type: 'boolean', initial: true },
   // Solo aparece si se pide.

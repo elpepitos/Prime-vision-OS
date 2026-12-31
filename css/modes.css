@@ -223,7 +223,7 @@
   pointer-events: none;
 }
 
-.window.is-pinned .window-bar {
+.window.is-pinned .window-bar > * {
   cursor: default;
 }
 
@@ -294,16 +294,22 @@
   width: max-content;
   margin: 0 -200px;
   padding-top: 10px;
+  /* Solo atienden sus botones: el aire de encima es de la esquina de estirar. */
+  pointer-events: none;
+}
+
+.window-bar > * {
   cursor: grab;
+  pointer-events: auto;
   touch-action: none;
 }
 
 .window-handle {
   display: grid;
   place-items: center;
-  min-width: 132px;
+  min-width: 104px;
   height: 44px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 22px;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -1563,6 +1569,25 @@
   gap: 4px 6px;
   padding: 0;
   overflow: hidden;
+}
+
+/* De pie, los mandos van debajo: a un lado se comerían un quinto del ancho. */
+.is-tall .app-site {
+  grid-template: minmax(0, 1fr) 46px 20px / minmax(0, 1fr);
+}
+
+.is-tall .site-hole {
+  grid-area: 1 / 1;
+}
+
+.is-tall .site-side {
+  grid-area: 2 / 1;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.is-tall .site-where {
+  grid-area: 3 / 1;
 }
 
 .site-side {
