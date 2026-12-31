@@ -1437,6 +1437,7 @@ function boot() {
     appContext,
     onWindowUse,
     getStage,
+    getSafe: safeSides,
     getScale: () => area.scale,
     getArea: () => area,
     /** Última lectura de la mano, para el HUD. */
@@ -1777,6 +1778,7 @@ function boot() {
     const tips = settings.get('fingertips') && !store.get().clean;
     const bones = settings.get('handSkeleton') || calibration.active || (stark && !store.get().clean);
     // En la app nueva los pinta el teléfono, en la misma pasada que la imagen de la que salen.
+    root.classList.toggle('has-phone-dots', Boolean(phoneDots) && tips);
     phoneDots?.({ tips: tips && !start.active, bones: bones && !start.active });
     overlay.draw(t, dt, { fingertips: tips && !phoneDots, skeleton: bones && !phoneDots, follow: stark, debug: settings.get('gestureDebug') });
   });

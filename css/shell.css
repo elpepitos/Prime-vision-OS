@@ -1034,6 +1034,12 @@
   opacity: 0;
 }
 
+/* Señalando con el dedo en la app: el punto ya va en la yema, pintado con la imagen. Otro blanco,
+   un instante detrás, solo parece un dedo de más. */
+.has-phone-dots:not(.is-gazing) .cursor:not([data-state='lost'], [data-state='click'], [data-state='drag']) .cursor-dot {
+  opacity: 0;
+}
+
 /* No te veo la mano: anillo hueco. */
 .cursor[data-state='lost'] .cursor-dot {
   inset: -11px;
