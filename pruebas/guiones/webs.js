@@ -10,7 +10,7 @@ out.inicio = [...document.querySelectorAll('.app-tile .app-name')].map((e) => e.
 await wait(5000);
 const go = (cmd, args) => native().postMessage({ cmd, ...args });
 out.webs = {};
-for (const id of ['whatsapp', 'discord', 'instagram', 'tiktok']) {
+for (const id of ['whatsapp', 'tiktok', 'discord', 'instagram']) {
   const r = await pvos.tools.execute('windows.open', { app: id }).catch((e) => String(e));
   out.webs[id] = { abrir: r.ok ?? r, carga: await until(() => estados[id] && !estados[id].loading, 25000) };
   await wait(9000);

@@ -11,11 +11,25 @@ final class Rehearsal {
     private var timer: DispatchSourceTimer?
     private var at = 0
 
-    init(folder: URL, camera: CameraController, ear: Ear) {
+    init(folder: URL, camera: CameraController, ear: Ear, hands: HandTracker) {
         self.camera = camera
         ear.testFile = ProcessInfo.processInfo.environment["PRIME_VOZ"].map { URL(fileURLWithPath: $0) }
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jpg" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         pictures = files.compactMap { UIImage(contentsOfFile: $0.path)?.cgImage }.compactMap(Self.buffer)
+        let seen = ProcessInfo.processInfo.environment["PRIME_MANOS"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?.split(separator: "\n").map(Self.hands) ?? []
+        if seen.count >= pictures.count {
+            hands.rehearsed = { [pictures] buffer in pictures.firstIndex { $0 === buffer }.map { seen[$0] } ?? [] }
+        }
+    }
+
+    /// Una línea de las que escribe `pruebas/medir.swift`.
+    private static func hands(_ line: Substring) -> [HandFinder.Hand] {
+        let read = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? Payload
+        return (read?["hands"] as? [Payload] ?? []).map { hand in
+            let p = hand["p"] as? [Double] ?? []
+            let points = stride(from: 0, to: p.count - 2, by: 3).map { HandFinder.Point(x: p[$0], y: p[$0 + 1], sure: p[$0 + 2]) }
+            return HandFinder.Hand(points: points, confidence: hand["c"] as? Double ?? 1, left: hand["s"] as? String == "l", id: hand["id"] as? Int ?? 0)
+        }
     }
 
     func start(answer: Answer) {

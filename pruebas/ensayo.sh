@@ -19,10 +19,10 @@ bash pruebas/voces.sh
 for guion in ${GUIONES:-dedos webs}; do
   xcrun simctl terminate $ID com.elpepitos.primevision 2>/dev/null
   rm -f /tmp/$guion.json
-  SIMCTL_CHILD_PRIME_VOZ=$PWD/pruebas/ordenes.wav SIMCTL_CHILD_PRIME_URL=${DIRECCION:-http://localhost:8099/} SIMCTL_CHILD_PRIME_ENSAYO=$PWD/pruebas/$(cat pruebas/guiones/$guion.manos) SIMCTL_CHILD_PRIME_GUION=$PWD/pruebas/guiones/$guion.js SIMCTL_CHILD_PRIME_SALIDA=/tmp/$guion.json \
+  SIMCTL_CHILD_PRIME_MANOS=$PWD/salida/$(cat pruebas/guiones/$guion.manos).jsonl SIMCTL_CHILD_PRIME_VOZ=$PWD/pruebas/ordenes.wav SIMCTL_CHILD_PRIME_URL=${DIRECCION:-http://localhost:8099/} SIMCTL_CHILD_PRIME_ENSAYO=$PWD/pruebas/$(cat pruebas/guiones/$guion.manos) SIMCTL_CHILD_PRIME_GUION=$PWD/pruebas/guiones/$guion.js SIMCTL_CHILD_PRIME_SALIDA=/tmp/$guion.json \
     xcrun simctl launch --stdout=/tmp/$guion.out --stderr=/tmp/$guion.err $ID com.elpepitos.primevision
   for i in $(seq 1 100); do
-    [ $((i % 3)) = 0 ] && xcrun simctl io $ID screenshot --type=jpeg $OUT/$guion-$i.jpg > /dev/null 2>&1
+    [ $((i % 2)) = 0 ] && xcrun simctl io $ID screenshot --type=jpeg $OUT/$guion-$i.jpg > /dev/null 2>&1
     [ -f /tmp/$guion.json ] && break
     sleep 2
   done

@@ -20,6 +20,8 @@ final class HandTracker {
     private var last: (hands: [HandFinder.Hand], at: CFTimeInterval) = ([], 0)
     private var before: (hands: [HandFinder.Hand], at: CFTimeInterval) = ([], 0)
     private(set) var failure: String?
+    /// Ensayo: lo que Vision vio en cada imagen, medido en el Mac. El simulador no sabe ver manos.
+    var rehearsed: ((CVPixelBuffer) -> [HandFinder.Hand])?
 
     /// Hay una mano a la vista: la imagen espera a saber dónde está.
     var following: Bool { lock.withLock { enabled && CACurrentMediaTime() - seenAt < 0.5 && !last.hands.isEmpty } }
@@ -88,7 +90,12 @@ final class HandTracker {
         do {
             let looked: Bool = try lock.withLock {
                 guard enabled, !skip(at: began) else { return false }
-                hands = try finder.find(VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:]), ratio: sideways ? h / w : w / h, now: began)
+                if let rehearsed {
+                    Thread.sleep(forTimeInterval: 0.014)
+                    hands = rehearsed(buffer)
+                } else {
+                    hands = try finder.find(VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:]), ratio: sideways ? h / w : w / h, now: began)
+                }
                 ended = CACurrentMediaTime()
                 if !hands.isEmpty { seenAt = ended }
                 before = last

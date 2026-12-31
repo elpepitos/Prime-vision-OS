@@ -18,6 +18,7 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
         var watch: [NSKeyValueObservation] = []
         var error: String?
         var playing: Bool?
+        var restarts = 0
         var place: (transform: CATransform3D, center: CGPoint, bounds: CGRect, radius: CGFloat)?
         init(id: String, web: WKWebView, wide: CGFloat) { (self.id, self.web, self.wide) = (id, web, wide) }
     }
@@ -41,7 +42,15 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     // MARK: - Abrir y cerrar
 
-    func open(id: String, url: URL, width: CGFloat, desktop: Bool) -> Payload {
+    /// El motor es el de Safari, con la versión del sistema. Además se presenta con su nombre, salvo
+    /// donde la página solo admite una lista cerrada de navegadores y el motor sí cumple.
+    private static func name(desktop: Bool, own: String?) -> String {
+        let system = UIDevice.current.systemVersion.split(separator: ".").prefix(2).joined(separator: ".")
+        let base = desktop ? "Version/\(system) Safari/605.1.15" : "Version/\(system) Mobile/15E148 Safari/604.1"
+        return own.map { "\(base) PrimeVision/\($0)" } ?? base
+    }
+
+    func open(id: String, url: URL, width: CGFloat, desktop: Bool, own: Bool) -> Payload {
         close(id: id)
         guard pages.count < Self.most else { return ["ok": false, "message": "Ya hay \(Self.most) webs abiertas. Cierra una antes."] }
         let config = WKWebViewConfiguration()
@@ -52,8 +61,7 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
         // A pantalla completa taparía las gafas.
         config.preferences.isElementFullscreenEnabled = false
         config.defaultWebpagePreferences.preferredContentMode = desktop ? .desktop : .mobile
-        // Se presenta con su nombre, como cualquier otro navegador hecho con el motor de Safari.
-        config.applicationNameForUserAgent = desktop ? "Version/27.0 Safari/605.1.15 PrimeVision/\(version)" : "Version/27.0 Mobile/15E148 Safari/604.1 PrimeVision/\(version)"
+        config.applicationNameForUserAgent = Self.name(desktop: desktop, own: own ? version : nil)
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: width, height: width * 0.56), configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -94,7 +102,7 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
         var state: Payload = [
             "id": page.id, "host": url?.host ?? "", "secure": url?.scheme == "https",
             "title": page.web.title ?? "", "loading": page.web.isLoading, "back": page.web.canGoBack,
-            "error": page.error ?? "",
+            "error": page.error ?? "", "hidden": page.web.isHidden, "restarts": page.restarts,
         ]
         if let playing = page.playing { state["playing"] = playing }
         onState?(state)
@@ -349,9 +357,11 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard let page = page(of: webView) else { return }
-        page.error = "Se quedó sin memoria"
+        // Una web muy pesada se cae y vuelve; si se cae dos veces, se dice y no se insiste.
+        page.restarts += 1
+        page.error = page.restarts > 2 ? "pesa demasiado para este teléfono" : nil
         tell(page)
-        webView.reload()
+        if page.restarts <= 2 { webView.reload() }
     }
 
     /// Solo páginas. Los enlaces que abren otras apps sacarían de las gafas y apagarían la cámara.

@@ -46,7 +46,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         view.addSubview(dots)
         connect()
         if let folder = ProcessInfo.processInfo.environment["PRIME_ENSAYO"] {
-            rehearsal = Rehearsal(folder: URL(fileURLWithPath: folder), camera: camera, ear: ear)
+            rehearsal = Rehearsal(folder: URL(fileURLWithPath: folder), camera: camera, ear: ear, hands: hands)
         }
         load()
         // Al girar de un lado al otro el tamaño no cambia, así que nadie más avisa.
@@ -233,7 +233,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
                 answer(["ok": false, "message": "Esa dirección no vale"])
                 return
             }
-            answer(self.shelf.open(id: id, url: url, width: max(320, min(1400, args["width"] as? Double ?? 700)), desktop: args["desktop"] as? Bool ?? false))
+            answer(self.shelf.open(id: id, url: url, width: max(320, min(1400, args["width"] as? Double ?? 700)), desktop: args["desktop"] as? Bool ?? false, own: args["own"] as? Bool ?? true))
         }
         with("web.go") { [unowned self] id, args, answer in
             let url = Self.webAddress(args["url"])
