@@ -267,6 +267,11 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         with("web.type") { [unowned self] id, args, answer in self.shelf.run(id, "type(text)", ["text": args["text"] as? String ?? ""], answer: answer) }
         with("web.send") { [unowned self] id, _, answer in self.shelf.run(id, "send()", answer: answer) }
         with("web.media") { [unowned self] id, args, answer in self.shelf.run(id, "await media(action)", ["action": args["action"] as? String ?? ""], answer: answer) }
+        #if DEBUG
+        if let folder = ProcessInfo.processInfo.environment["PRIME_FOTOS"] {
+            with("web.photo") { [unowned self] id, args, answer in self.shelf.photo(id: id, to: "\(folder)/web-\(args["name"] as? String ?? id).jpg") { answer(["ok": $0]) } }
+        }
+        #endif
         bridge.on("web.forget") { [unowned self] _, answer in self.shelf.forget { answer(["ok": true]) } }
     }
 

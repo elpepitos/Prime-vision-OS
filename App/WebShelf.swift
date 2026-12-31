@@ -243,6 +243,16 @@ final class WebShelf: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func reload(id: String) { pages[id]?.web.reload() }
 
+    #if DEBUG
+    /// Solo en el ensayo: cómo se ve la página, para comprobarlo sin iPhone.
+    func photo(id: String, to file: String, done: @escaping (Bool) -> Void) {
+        guard let web = pages[id]?.web else { return done(false) }
+        web.takeSnapshot(with: nil) { image, _ in
+            done((try? image?.jpegData(compressionQuality: 0.8)?.write(to: URL(fileURLWithPath: file))) != nil)
+        }
+    }
+    #endif
+
     /// La mano dentro de una página ajena. Corre aparte de sus programas: ni la ven ni la tocan.
     private static let hand = """
     const CLICK = 'a[href],button,input,textarea,select,label,summary,video,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],[role=row],[role=listitem],[role=gridcell],[contenteditable=true],[contenteditable=""],[onclick],[tabindex]';
