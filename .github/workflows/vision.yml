@@ -1,0 +1,33 @@
+name: Vision por dentro
+on:
+  push:
+    branches: [iphone]
+permissions:
+  contents: write
+jobs:
+  mirar:
+    if: contains(github.event.head_commit.message, '[vision]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Medir
+        run: |
+          mkdir -p salida
+          swiftc -O -parse-as-library -o regiones pruebas/regiones.swift App/HandFinder.swift 2>&1 | tee salida/regiones.log
+          ./regiones pruebas/pinzas/*[05]0.jpg pruebas/dos/*[05]0.jpg pruebas/rapida/*[05]0.jpg > salida/regiones.jsonl 2>> salida/regiones.log
+          swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandFinder.swift 2>&1 | tee -a salida/regiones.log
+          for c in pinzas clic mirada dos rapida; do ./medir pruebas/$c > salida/$c.jsonl 2>> salida/regiones.log; done
+          sw_vers > salida/sistema.txt; wc -l salida/*
+      - name: Guardar
+        if: always()
+        run: |
+          git config user.name "prime" && git config user.email "prime@users.noreply.github.com"
+          cp -R salida /tmp/salida
+          git checkout -q --orphan vision-${{ matrix.os }} && git rm -rfq --cached . && git clean -fdxq
+          cp -R /tmp/salida/. .
+          git add -A && git commit -qm "Vision en ${{ matrix.os }} $GITHUB_SHA" && git push -qf origin vision-${{ matrix.os }}
