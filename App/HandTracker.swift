@@ -14,12 +14,24 @@ final class HandTracker {
     private var seenAt: CFTimeInterval = 0
     private var reads = 0
     private var spent = 0.0
+    /// Lo que tarda una lectura, en milisegundos y suavizado.
+    private var usual = 12.0
+    private var tooSlow = false
+    private var last: (hands: [HandFinder.Hand], at: CFTimeInterval) = ([], 0)
+    private var before: (hands: [HandFinder.Hand], at: CFTimeInterval) = ([], 0)
     private(set) var failure: String?
+
+    /// Hay una mano a la vista: la imagen espera a saber dónde está.
+    var following: Bool { lock.withLock { enabled && CACurrentMediaTime() - seenAt < 0.5 && !last.hands.isEmpty } }
+    /// Tan despacio que esperar dejaría la imagen a saltos. No debería pasar en un iPhone 13.
+    var slow: Bool { lock.withLock { tooSlow } }
 
     func set(enabled: Bool) {
         lock.withLock {
             self.enabled = enabled
             seenAt = CACurrentMediaTime()
+            last = ([], 0)
+            before = ([], 0)
             finder.forget()
         }
     }
@@ -44,7 +56,30 @@ final class HandTracker {
         return number % every != 0
     }
 
-    func process(_ buffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, captured: CFTimeInterval) {
+    /// Dónde estarán las manos en una imagen que no se ha mirado, según iban.
+    func guess(at time: CFTimeInterval) -> [HandFinder.Hand] {
+        lock.withLock {
+            guard time - last.at < 0.25 else { return [] }
+            let step = last.at - before.at
+            guard step > 0.005, step < 0.2 else { return last.hands }
+            let ahead = min(1.5, (time - last.at) / step)
+            return last.hands.map { hand in
+                guard let old = before.hands.first(where: { $0.id == hand.id }) else { return hand }
+                // Se mueve la mano entera: la velocidad de cada dedo por separado es puro ruido.
+                let palm = [0, 5, 17]
+                let dx = palm.reduce(0) { $0 + hand.points[$1].x - old.points[$1].x } / 3 * ahead
+                let dy = palm.reduce(0) { $0 + hand.points[$1].y - old.points[$1].y } / 3 * ahead
+                var next = hand
+                next.points = hand.points.map { HandFinder.Point(x: $0.x + dx, y: $0.y + dy, sure: $0.sure) }
+                return next
+            }
+        }
+    }
+
+    /// Mira una imagen. Devuelve las manos de esa misma imagen, o nada si esta no tocaba.
+    /// - Parameter held: la imagen no se ha enseñado todavía, está esperando a esto.
+    @discardableResult
+    func look(_ buffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, captured: CFTimeInterval, held: Bool) -> [HandFinder.Hand]? {
         let began = CACurrentMediaTime()
         let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(orientation)
         let (w, h) = (Double(CVPixelBufferGetWidth(buffer)), Double(CVPixelBufferGetHeight(buffer)))
@@ -56,16 +91,24 @@ final class HandTracker {
                 hands = try finder.find(VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:]), ratio: sideways ? h / w : w / h, now: began)
                 ended = CACurrentMediaTime()
                 if !hands.isEmpty { seenAt = ended }
+                before = last
+                last = (hands, captured)
+                let ms = (ended - began) * 1000
                 reads += 1
-                spent += (ended - began) * 1000
+                spent += ms
+                usual += (ms - usual) * 0.12
+                tooSlow = tooSlow ? usual > 32 : usual > 45
                 return true
             }
-            guard looked else { return }
+            guard looked else { return nil }
         } catch {
             failure = error.localizedDescription
-            return
+            return nil
         }
-        onHands?("{\"age\":\(Self.short((ended - captured) * 1000)),\"ms\":\(Self.short((ended - began) * 1000)),\"hands\":[\(HandFinder.write(hands))]}")
+        // `late`: cuánto hace que se ve esa imagen. Si estaba esperando, sale ahora mismo.
+        let late = held ? 0 : (ended - began) * 1000
+        onHands?("{\"age\":\(Self.short((ended - captured) * 1000)),\"late\":\(Self.short(late)),\"ms\":\(Self.short((ended - began) * 1000)),\"hands\":[\(HandFinder.write(hands))]}")
+        return hands
     }
 
     private static func short(_ value: Double) -> String {

@@ -13,6 +13,9 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private let voice = Voice()
     private let phone = PhoneState()
     private var webView: WKWebView!
+    private var pipeline: Pipeline?
+    private var shelf: WebShelf!
+    private let dots = FingerDots()
     private var rehearsal: Rehearsal?
     private var retry: UIStackView?
     private var stateTimer: Timer?
@@ -33,11 +36,17 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        view.layer.addSublayer(camera.preview)
+        let floor = Screen(frame: view.bounds) ?? { view.layer.addSublayer(camera.preview); return UIView() }()
+        view.addSubview(floor)
+        // Sin gráfica no hay imagen y puntos a la vez: queda la capa de Apple y los puntos de la página.
+        if let screen = floor as? Screen { pipeline = Pipeline(screen: screen, dots: dots, hands: hands) }
+        shelf = WebShelf(in: view, above: floor, version: version)
         makeWebView()
+        dots.frame = view.bounds
+        view.addSubview(dots)
         connect()
         if let folder = ProcessInfo.processInfo.environment["PRIME_ENSAYO"] {
-            rehearsal = Rehearsal(folder: URL(fileURLWithPath: folder), under: webView, camera: camera, ear: ear)
+            rehearsal = Rehearsal(folder: URL(fileURLWithPath: folder), camera: camera, ear: ear)
         }
         load()
         // Al girar de un lado al otro el tamaño no cambia, así que nadie más avisa.
@@ -54,6 +63,9 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         camera.preview.frame = view.bounds
         CATransaction.commit()
         webView.frame = view.bounds
+        pipeline?.screen.frame = view.bounds
+        dots.frame = view.bounds
+        shelf.layoutFront()
         followScreen()
     }
 
@@ -96,6 +108,8 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         [
             "version": version, "ios": UIDevice.current.systemVersion, "model": PhoneState.model,
             "battery": phone.battery, "thermal": phone.thermalLevel, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
+            // Lo que sabe hacer esta versión: la página se actualiza sola y la app, no.
+            "features": ["web"] + (pipeline == nil ? [] : ["dots"]),
             "otherAudio": AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint,
             "cameras": (CameraController.hasUltra || rehearsing ? [["id": "ultra", "label": "Cámara ultra gran angular posterior"]] : []) + [["id": "wide", "label": "Cámara trasera"]],
         ]
@@ -107,11 +121,14 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     private func connect() {
         bridge.on("hello") { [unowned self] _, answer in
+            // Página recién cargada: las webs que quedaran abiertas ya no son de nadie.
+            self.shelf.closeAll()
             answer(self.info)
             self.bridge.send("thermal", self.phone.thermal)
         }
         bridge.on("camera.start") { [unowned self] args, answer in
             let lens = args["lens"] as? String ?? "ultra"
+            self.pipeline?.start()
             if let rehearsal = self.rehearsal {
                 rehearsal.start(answer: answer)
                 return
@@ -121,6 +138,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         bridge.on("camera.stop") { [unowned self] _, answer in
             self.rehearsal?.stop()
             self.camera.stop()
+            self.pipeline?.stop()
             answer([:])
         }
         bridge.on("camera.fps") { [unowned self] args, answer in self.camera.setFps(args["fps"] as? Int ?? 30, answer: answer) }
@@ -138,6 +156,10 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         }
         bridge.on("hands.count") { [unowned self] args, answer in
             self.hands.set(count: args["count"] as? Int ?? 2)
+            answer([:])
+        }
+        bridge.on("hands.look") { [unowned self] args, answer in
+            self.dots.look = FingerDots.Look(tips: args["tips"] as? Bool ?? false, bones: args["bones"] as? Bool ?? false, close: args["close"] as? Double ?? 0.44, open: args["open"] as? Double ?? 0.55)
             answer([:])
         }
         bridge.on("hands.stop") { [unowned self] _, answer in
@@ -180,7 +202,11 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             answer([:])
         }
 
-        camera.onFrame = { [hands] buffer, orientation, time in hands.process(buffer, orientation: orientation, captured: time) }
+        connectWebs()
+
+        camera.onFrame = { [hands, pipeline] buffer, orientation, time in
+            if let pipeline { pipeline.take(buffer, orientation, time) } else { hands.look(buffer, orientation: orientation, captured: time, held: false) }
+        }
         camera.onState = { [bridge] state in bridge.send("camera", ["state": state]) }
         hands.onHands = { [bridge] json in bridge.send("hands", json: json) }
         ear.onEvent = { [bridge] event in bridge.send("ear", event) }
@@ -189,6 +215,63 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             self.bridge.send(type, data)
             self.hands.hot = self.phone.thermalLevel >= 2
         }
+    }
+
+    private func connectWebs() {
+        shelf.onState = { [bridge] state in bridge.send("web", state) }
+        func with(_ command: String, _ work: @escaping (String, Payload, @escaping Answer) -> Void) {
+            bridge.on(command) { args, answer in
+                guard let id = args["id"] as? String else {
+                    answer(["ok": false])
+                    return
+                }
+                work(id, args, answer)
+            }
+        }
+        with("web.open") { [unowned self] id, args, answer in
+            guard let url = Self.webAddress(args["url"]) else {
+                answer(["ok": false, "message": "Esa dirección no vale"])
+                return
+            }
+            answer(self.shelf.open(id: id, url: url, width: max(320, min(1400, args["width"] as? Double ?? 700)), desktop: args["desktop"] as? Bool ?? false))
+        }
+        with("web.go") { [unowned self] id, args, answer in
+            let url = Self.webAddress(args["url"])
+            if let url { self.shelf.go(id: id, to: url) }
+            answer(["ok": url != nil])
+        }
+        bridge.on("web.place") { [unowned self] args, answer in
+            self.shelf.place(args)
+            answer([:])
+        }
+        with("web.close") { [unowned self] id, _, answer in
+            self.shelf.close(id: id)
+            answer([:])
+        }
+        with("web.front") { [unowned self] id, _, answer in
+            self.shelf.bringFront(id: id)
+            answer(["ok": true])
+        }
+        with("web.back") { [unowned self] id, _, answer in
+            self.shelf.back(id: id)
+            answer(["ok": true])
+        }
+        with("web.reload") { [unowned self] id, _, answer in
+            self.shelf.reload(id: id)
+            answer(["ok": true])
+        }
+        with("web.tap") { [unowned self] id, args, answer in self.shelf.run(id, "tap(x, y)", ["x": args["x"] as? Double ?? 0.5, "y": args["y"] as? Double ?? 0.5], answer: answer) }
+        with("web.scroll") { [unowned self] id, args, answer in
+            self.shelf.run(id, "scroll(x, y, by)", ["x": args["x"] as? Double ?? 0.5, "y": args["y"] as? Double ?? 0.5, "by": args["by"] as? Double ?? 0.5], answer: answer)
+        }
+        with("web.type") { [unowned self] id, args, answer in self.shelf.run(id, "type(text)", ["text": args["text"] as? String ?? ""], answer: answer) }
+        with("web.send") { [unowned self] id, _, answer in self.shelf.run(id, "send()", answer: answer) }
+        with("web.media") { [unowned self] id, args, answer in self.shelf.run(id, "await media(action)", ["action": args["action"] as? String ?? ""], answer: answer) }
+        bridge.on("web.forget") { [unowned self] _, answer in self.shelf.forget { answer(["ok": true]) } }
+    }
+
+    private static func webAddress(_ text: Any?) -> URL? {
+        (text as? String).flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host != nil ? $0 : nil }
     }
 
     /// Una vez por segundo, los números de verdad: para la página y para el diagnóstico.
@@ -206,6 +289,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "minutes": short(Date().timeIntervalSince(startedAt) / 60),
             "camera": short(fps), "hands": short(read.hz), "handMs": short(read.ms), "handError": hands.failure ?? "",
+            "shownAfter": short(pipeline?.delay() ?? 0), "handsSlow": hands.slow,
             "screen": view.window?.windowScene?.interfaceOrientation.rawValue ?? 0,
             "memory": PhoneState.memory.rounded(), "ear": ear.status, "crashes": crashes,
         ])
@@ -253,6 +337,8 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         crashes += 1
         ear.stop()
         camera.stop()
+        pipeline?.stop()
+        shelf.closeAll()
         hands.set(enabled: false)
         load()
     }

@@ -6,24 +6,16 @@ import WebKit
 /// En el teléfono no se usa: solo existe si se arranca con `PRIME_ENSAYO`.
 final class Rehearsal {
     private let pictures: [CVPixelBuffer]
-    private let shown: [CGImage]
-    private let screen = UIImageView()
     private let camera: CameraController
     private let queue = DispatchQueue(label: "prime.ensayo", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
     private var at = 0
 
-    init(folder: URL, under web: UIView, camera: CameraController, ear: Ear) {
+    init(folder: URL, camera: CameraController, ear: Ear) {
         self.camera = camera
         ear.testFile = ProcessInfo.processInfo.environment["PRIME_VOZ"].map { URL(fileURLWithPath: $0) }
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jpg" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        shown = files.compactMap { UIImage(contentsOfFile: $0.path)?.cgImage }
-        pictures = shown.compactMap(Self.buffer)
-        screen.contentMode = .scaleAspectFill
-        screen.frame = web.superview?.bounds ?? .zero
-        screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        screen.isHidden = true
-        web.superview?.insertSubview(screen, belowSubview: web)
+        pictures = files.compactMap { UIImage(contentsOfFile: $0.path)?.cgImage }.compactMap(Self.buffer)
     }
 
     func start(answer: Answer) {
@@ -31,7 +23,6 @@ final class Rehearsal {
             answer(["ok": false, "name": "NotFoundError", "message": "Ensayo sin imágenes"])
             return
         }
-        screen.isHidden = false
         timer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now(), repeating: 1.0 / 25)
@@ -44,14 +35,11 @@ final class Rehearsal {
     func stop() {
         timer?.cancel()
         timer = nil
-        screen.isHidden = true
     }
 
     private func step() {
         at = (at + 1) % pictures.count
-        let (picture, image) = (pictures[at], shown[at])
-        DispatchQueue.main.async { self.screen.layer.contents = image; self.screen.layer.contentsGravity = .resizeAspectFill }
-        camera.feed(picture, orientation: .up, at: CACurrentMediaTime())
+        camera.feed(pictures[at], orientation: .up, at: CACurrentMediaTime())
     }
 
     /// Un guion en JavaScript que maneja la página, y dónde dejar lo que devuelva.
