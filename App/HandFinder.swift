@@ -117,7 +117,8 @@ final class HandFinder {
             }
         }
         let lost = Self.unique(found, ratio: ratio).count < tracks.count
-        if tracks.isEmpty || lost || cut || (tracks.count < count && now - lookedAt > Self.lookAround) {
+        // De vez en cuando también con todo en orden: es cuando se comprueba que el recorte acierta.
+        if tracks.isEmpty || lost || cut || now - lookedAt > (tracks.count < count ? Self.lookAround : 3) {
             lookedAt = now
             try picture.whole().perform([whole])
             let all = (whole.results ?? []).compactMap { Self.read($0, in: Self.all) }
