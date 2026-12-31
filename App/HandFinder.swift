@@ -28,13 +28,33 @@ final class HandFinder {
             let (xs, ys) = (list.map(\.x), list.map(\.y))
             return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
         }
+
+        /// Lo bien que se ve, de 0 a 1.
+        var clear: Double { points.map(\.sure).reduce(0, +) / Double(points.count) }
+
+        /// El centro de la palma y lo que mide, en alturas de imagen.
+        func palm(_ ratio: Double) -> (x: Double, y: Double, size: Double) {
+            let base = [0, 5, 17].map { points[$0] }
+            func far(_ a: Int, _ b: Int) -> Double { hypot((points[a].x - points[b].x) * ratio, points[a].y - points[b].y) }
+            return (base.map(\.x).reduce(0, +) / 3 * ratio, base.map(\.y).reduce(0, +) / 3, max(0.02, far(0, 9), far(5, 17) * 1.25))
+        }
     }
 
     private struct Track {
         var hand: Hand
         var move = CGVector.zero
         var missed = 0
+        /// Lecturas en las que se ha visto. Hasta tener unas cuantas no se enseña.
+        var seen = 1
+        var shown = false
     }
+
+    /// Una sombra o un trozo de brazo engañan una imagen suelta, no varias seguidas.
+    private static let sureAfter = 2
+    /// Con una mano ya a la vista, a la segunda se le pide más: casi siempre es la primera otra vez.
+    private static let secondAfter = 5
+    private static let sameSideAfter = 14
+    private static let clearEnough = 0.3
 
     /// Los 21 puntos en el orden que espera la página, el mismo de MediaPipe.
     static let joints: [VNHumanHandPoseObservation.JointName] = [
@@ -77,6 +97,7 @@ final class HandFinder {
     ///   - now: segundos, con cualquier origen.
     func find(_ handler: VNImageRequestHandler, ratio: Double, now: Double) throws -> [Hand] {
         var found: [Hand] = []
+        var cut = false
         if !tracks.isEmpty {
             let requests = zip(tracks, crops).map { track, request in
                 request.regionOfInterest = Self.around(track, ratio: ratio)
@@ -84,21 +105,36 @@ final class HandFinder {
             }
             try handler.perform(requests)
             found = requests.flatMap { request in (request.results ?? []).compactMap { Self.read($0, in: request.regionOfInterest) } }
+            // Dedos pegados al borde del recorte: la mano se ha abierto o ha corrido más que él, y
+            // lo que queda fuera se inventa dentro. Hay que mirar la imagen entera.
+            cut = requests.contains { request in found.contains { Self.touches($0, request.regionOfInterest) } }
         }
         let lost = Self.unique(found, ratio: ratio).count < tracks.count
-        if tracks.isEmpty || lost || (tracks.count < count && now - lookedAt > Self.lookAround) {
+        if tracks.isEmpty || lost || cut || (tracks.count < count && now - lookedAt > Self.lookAround) {
             lookedAt = now
             try handler.perform([whole])
-            found += (whole.results ?? []).compactMap { Self.read($0, in: Self.all) }
+            let all = (whole.results ?? []).compactMap { Self.read($0, in: Self.all) }
+            found = cut && !all.isEmpty ? all : found + all
         }
         follow(Self.unique(found, ratio: ratio), ratio: ratio)
-        return tracks.filter { $0.missed == 0 }.map(\.hand)
+        return tracks.filter { $0.missed == 0 && $0.shown }.map(\.hand)
+    }
+
+    /// Alguna yema a menos del 4 % del borde del recorte, si ese borde no es el de la imagen.
+    private static func touches(_ hand: Hand, _ region: CGRect) -> Bool {
+        let (x, y) = (region.width * 0.04, region.height * 0.04)
+        return [4, 8, 12, 16, 20].contains { i in
+            let p = hand.points[i]
+            guard p.sure > 0.1, region.insetBy(dx: -x, dy: -y).contains(CGPoint(x: p.x, y: 1 - p.y)) else { return false }
+            return (region.minX > 0.001 && p.x < region.minX + x) || (region.maxX < 0.999 && p.x > region.maxX - x)
+                || (region.minY > 0.001 && 1 - p.y < region.minY + y) || (region.maxY < 0.999 && 1 - p.y > region.maxY - y)
+        }
     }
 
     /// Un cuadrado de imagen con la mano en medio y sitio alrededor, hacia donde se movía.
     private static func around(_ track: Track, ratio: Double) -> CGRect {
         let box = track.hand.box
-        let side = min(1, max(0.36, max(box.height, box.width * ratio) * 2.1))
+        let side = min(1, max(0.44, max(box.height, box.width * ratio) * 2.6))
         let width = min(1, side / ratio)
         let (x, y) = (box.midX + track.move.dx, box.midY + track.move.dy)
         // Vision cuenta la altura desde abajo.
@@ -122,11 +158,20 @@ final class HandFinder {
         return hypot((p.midX - q.midX) * ratio, p.midY - q.midY) / size
     }
 
+    /// Dos palmas no caben en el mismo sitio.
+    private static func same(_ a: Hand, _ b: Hand, ratio: Double) -> Bool {
+        let (p, q) = (a.palm(ratio), b.palm(ratio))
+        if hypot(p.x - q.x, p.y - q.y) < 0.9 * max(p.size, q.size) { return true }
+        let (r, s) = (a.box, b.box)
+        let shared = r.intersection(s)
+        guard !shared.isNull else { return false }
+        return shared.width * shared.height > 0.5 * max(1e-6, min(r.width * r.height, s.width * s.height))
+    }
+
     /// La misma mano vista dos veces cuenta una: se queda la que mejor se ve.
     private static func unique(_ hands: [Hand], ratio: Double) -> [Hand] {
-        let ranked = hands.sorted { $0.points.map(\.sure).reduce(0, +) > $1.points.map(\.sure).reduce(0, +) }
-        return ranked.reduce(into: []) { kept, hand in
-            if !kept.contains(where: { apart($0, hand, ratio: ratio) < 0.4 }) { kept.append(hand) }
+        hands.sorted { $0.clear > $1.clear }.reduce(into: []) { kept, hand in
+            if !kept.contains(where: { same($0, hand, ratio: ratio) }) { kept.append(hand) }
         }
     }
 
@@ -142,6 +187,7 @@ final class HandFinder {
                 track.move = CGVector(dx: (now.midX - was.midX) * 0.7, dy: (now.midY - was.midY) * 0.7)
                 track.hand = hand
                 track.missed = 0
+                track.seen += 1
                 next.append(track)
             } else if track.missed < 4 {
                 track.missed += 1
@@ -149,10 +195,17 @@ final class HandFinder {
                 next.append(track)
             }
         }
-        for var hand in free where next.count < count {
+        for var hand in free where next.count < count && hand.clear > Self.clearEnough {
             born += 1
             hand.id = born
             next.append(Track(hand: hand))
+        }
+        // Dos seguimientos que acaban en la misma mano son uno: queda el que lleva más tiempo.
+        if next.count == 2, Self.same(next[0].hand, next[1].hand, ratio: ratio) { next.removeLast() }
+        for i in next.indices where !next[i].shown {
+            let other = next.indices.first { $0 != i && next[$0].shown }.map { next[$0].hand }
+            let need = other.map { $0.left == next[i].hand.left ? Self.sameSideAfter : Self.secondAfter } ?? Self.sureAfter
+            next[i].shown = next[i].seen >= need
         }
         tracks = next
     }

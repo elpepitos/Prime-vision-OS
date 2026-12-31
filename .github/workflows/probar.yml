@@ -34,7 +34,8 @@ jobs:
         continue-on-error: true
         run: |
           swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandFinder.swift 2>&1 | tee salida/medir.log
-          for c in pinzas clic mirada dos; do ./medir pruebas/$c > salida/$c.jsonl 2>> salida/medir.log; done
+          for c in pinzas clic mirada dos rapida; do ./medir pruebas/$c > salida/$c.jsonl 2>> salida/medir.log; done
+          if [ -d pruebas/antes ]; then swiftc -O -parse-as-library -o medirantes pruebas/medir.swift pruebas/antes/HandFinder.swift && ./medirantes pruebas/rapida > salida/rapida-antes.jsonl; fi
           wc -l salida/*.jsonl
       - name: Ensayo en el simulador
         if: always() && contains(github.event.head_commit.message, '[ensayo]')
