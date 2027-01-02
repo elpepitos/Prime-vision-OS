@@ -104,6 +104,9 @@ const OWN = [
 /** En la app, YouTube y TikTok son los de verdad, y hay sitio para los demás. */
 export const APPS = Object.freeze(WEBS ? [...SITES.map(site), ...OWN.filter((app) => !SITES.some(({ id }) => id === app.id))] : OWN);
 
+/** Cómo se llama todo lo que puede abrirse en algún teléfono, esté o no en este: es lo que hay que grabar. */
+export const APP_NAMES = Object.freeze(Object.fromEntries([...OWN.filter((app) => app.load), ...SITES].map(({ id, name }) => [id, name])));
+
 export function getApp(id) {
   return APPS.find((app) => app.id === id) ?? null;
 }

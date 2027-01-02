@@ -202,6 +202,7 @@ export function createSettingsPanel({ settings, run, getSystem, tools, rack, ben
           toggle('fingertips', 'Puntos en los dedos', 'Las cinco yemas de cada mano. Verde cuando se tocan'),
           range('handReach', 'Alcance', (v) => (v === 0 ? 'Directo' : `${Math.round(v * 100)} %`), 'Solo al apuntar con el dedo. En Directo el punto va justo en la yema; con más, se adelanta para llegar abajo sin sacar la mano.'),
           choice('dominantHand', 'Mano que apunta', [['auto', 'La primera que vea'], ['right', 'Derecha'], ['left', 'Izquierda']]),
+          inApp && toggle('onlyMine', 'Solo mis manos', 'No hace caso a las de otras personas ni a las que salen en una pantalla. Apágalo si alguna vez no ve las tuyas'),
           choice('handCount', 'Manos a seguir', [['one', 'Una'], ['two', 'Dos']], 'Dos permiten ampliar ventanas. Cuesta el doble; si el teléfono no llega, vuelve a una y avisa.'),
 
           onEyeTest && heading('Los ojos, a prueba'),

@@ -1,5 +1,5 @@
 import { BRAND } from '../../config/brand.js';
-import { APPS } from '../../config/apps.js';
+import { APP_NAMES } from '../../config/apps.js';
 import { siteOf } from '../../config/sites.js';
 import { MODES } from '../../config/modes.js';
 import { OBJECTS } from '../../vision/objects/names.js';
@@ -20,7 +20,9 @@ import { OBJECTS } from '../../vision/objects/names.js';
  */
 const names = Object.fromEntries(MODES.map(({ id }) => [id, BRAND.modeNames[id]]));
 const each = (table, build) => Object.fromEntries(Object.entries(table).map(([key, name]) => [key, build(name, key)]));
-const ready = Object.fromEntries(APPS.filter((app) => app.load).map(({ id, name }) => [id, name]));
+// Todas, también las que solo están en la app de iPhone: si dependiera de dónde se mire, se
+// quedarían sin grabar.
+const ready = APP_NAMES;
 
 export const L = Object.freeze({
   // ------------------------------------------------------------ al encender
@@ -146,6 +148,10 @@ export const L = Object.freeze({
     cantani: ['Cantani a su servicio, señor.', 'Cantani, señor. Usted pone la música.'],
     photos: ['Sus fotos, señor.', 'Fotos abiertas, señor.'],
     calculator: ['Calculadora abierta, señor.', 'La calculadora, señor.', 'Números a su servicio.'],
+    whatsapp: ['WhatsApp abierto, señor.', 'Sus mensajes, señor.', 'Aquí tiene WhatsApp.'],
+    discord: ['Discord abierto, señor.', 'Aquí tiene Discord.'],
+    instagram: ['Instagram abierto, señor.', 'Aquí tiene Instagram.'],
+    web: ['Internet a su servicio, señor.', '¿Qué buscamos, señor?'],
   })[id] ?? (siteOf(id) ? `${name} abierto, señor.` : `${name} abierta, señor.`)),
   appClosed: each(ready, (name, id) => ({ notes: 'He cerrado las notas.', system: 'He cerrado el panel de sistema.', youtube: 'He cerrado YouTube.', tiktok: 'He cerrado TikTok.', spotify: 'He cerrado Spotify.', cantani: 'He cerrado Cantani.', photos: 'He cerrado las fotos.' })[id] ?? (siteOf(id) ? `He cerrado ${name}.` : `He cerrado la ${name.toLowerCase()}.`)),
   appMinimized: ['Minimizada, señor.', 'Apartada, señor.'],
@@ -155,6 +161,9 @@ export const L = Object.freeze({
   windowsRestored: ['Ventanas de vuelta, señor.', 'Las traigo de vuelta, señor.'],
   windowLarger: ['Ventana ampliada.', 'Más grande, señor.', '¿Así mejor, señor?'],
   windowSmaller: ['Ventana reducida.', 'Más pequeña, señor.', 'Un poco menos, señor.'],
+  turned: { tall: ['En vertical, señor.', 'De pie, señor.'], wide: ['En horizontal, señor.', 'Apaisada, señor.'] },
+  sent: ['Enviado, señor.', 'Va de camino, señor.'],
+  written: ['Escrito, señor.', 'Queda escrito, señor.'],
   windowMoved: ['Ahí la tiene, señor.', 'Colocada, señor.', '¿Ahí, señor?', 'Movida.'],
   windowFarther: ['Más lejos, señor.', 'La alejo, señor.', 'Un paso atrás, señor.'],
   windowCloser: ['Más cerca, señor.', 'Se la acerco, señor.', 'Un paso adelante, señor.'],
@@ -269,6 +278,8 @@ export const L = Object.freeze({
   // ------------------------------------------------------------- si algo falla
   failed: ['No ha podido ser, señor.', 'Me temo que no, señor.', 'No lo he conseguido, señor.'],
   onScreen: 'Se lo explico en pantalla.',
+  /** Lo que no puede estar grabado de antemano: una cuenta larga, una nota. */
+  reading: ['En pantalla lo tiene, señor.', 'Se lo dejo a la vista, señor.'],
   unverified: 'He dado la orden, señor, pero no consta que se haya cumplido.',
   unreadable: 'He dado la orden, pero no puedo comprobar el resultado.',
   notUnderstood: [
@@ -370,6 +381,17 @@ export function spokenTime(hour, minute) {
 /** El acorde de encendido. No es una frase, pero viaja con ellas. */
 export const CHIME = '♪';
 
+const SMALL = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+const TENS = ['treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+
+/** El resultado de una cuenta, dicho. Grabados van del cero al cien. @returns null si no está */
+export function spokenResult(value) {
+  const n = Number(String(value).replace(/\./g, '').replace(',', '.'));
+  if (!Number.isInteger(n) || n < 0 || n > 100) return null;
+  const words = n === 100 ? 'cien' : SMALL[n] ?? `${TENS[Math.floor(n / 10) - 3]}${n % 10 ? ` y ${SMALL[n % 10]}` : ''}`;
+  return `Da ${words}, señor.`;
+}
+
 const flatten = (value) => (typeof value === 'string' ? [value] : Object.values(value).flatMap(flatten));
 
 /**
@@ -380,7 +402,8 @@ export function allClips() {
   const times = HOURS.flatMap((_, hour) => FIVES.flatMap((__, five) => [spokenTime(hour, five * 5), spokenTime(hour, five * 5 + 1)]));
   const parts = Object.values(L);
   const opening = Object.keys(L).indexOf('listening');
-  return [...new Set([CHIME, ...flatten(parts.slice(0, opening)), ...times, ...flatten(parts.slice(opening))])];
+  const results = Array.from({ length: 101 }, (_, n) => spokenResult(n));
+  return [...new Set([CHIME, ...flatten(parts.slice(0, opening)), ...times, ...flatten(parts.slice(opening)), ...results])];
 }
 
 const CLIPS = allClips().sort((a, b) => b.length - a.length);

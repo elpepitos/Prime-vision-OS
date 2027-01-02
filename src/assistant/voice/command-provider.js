@@ -2,7 +2,7 @@ import { APPS } from '../../config/apps.js';
 import { BRAND } from '../../config/brand.js';
 import { getMode } from '../../config/modes.js';
 import { EXAMPLES, parseCommand } from './intents.js';
-import { L, spokenTime } from './lines.js';
+import { L, spokenResult, spokenTime } from './lines.js';
 import { createSaid } from './said.js';
 import { batteryLine } from '../startup-voice.js';
 
@@ -92,7 +92,7 @@ const CONFIRM = {
   // Solo se afirma lo que consta: si la cámara no confirma la luz, se dice.
   'torch.on': (_, { value }) => (!value?.sure ? L.torchAsked : value.lensChanged ? L.torchLens : L.torchOn),
   'torch.off': () => L.torchOff,
-  sum: ({ args }) => both(`${args.expression} = ${args.result}`, `Son ${args.result}, señor.`),
+  sum: ({ args }) => both(`${args.expression} = ${args.result}`, spokenResult(args.result) ?? L.reading),
   music: (_, { value }, pick) => ({ playing: () => both(`Suena ${value.title}.`, pick(L.music)), touch: () => L.musicTouch })[value?.outcome]?.() ?? null,
   'lyrics.on': (_, { value }) => (!value?.visible ? null : value.song ? L.lyrics.on : L.lyrics.waiting),
   'lyrics.off': (_, { value }) => (value?.visible === false ? L.lyrics.off : null),
@@ -103,7 +103,7 @@ const CONFIRM = {
   'lyrics.color': () => L.lyrics.color,
   'youtube.play': (_, { value }) => ({ silent: L.media.silent, touch: L.media.touch, consent: L.onScreen })[value?.outcome] ?? L.youtubePlay,
   'youtube.search': (_, { value }) => ({ found: L.youtubeFound, key: L.youtubeKey, consent: L.onScreen })[value?.outcome] ?? null,
-  'site.send': (_, { value }) => (value?.sent ? both('Enviado.', '') : null),
+  'site.send': (_, { value }) => (value?.sent ? both('Enviado.', L.sent) : null),
   'site.scroll': () => both('', ''),
   'site.back': () => both('', ''),
   'site.search': () => L.youtubeFound,
@@ -112,7 +112,7 @@ const CONFIRM = {
   dictate: (_, { value }) => (value?.dictating ? L.dictate : null),
   'dictate.end': (_, { value }) => (value?.lines ? L.dictated : L.dictatedNothing),
   'note.undo': (_, { value }) => (value?.removed ? both(`Borrado: ${lower(value.removed)}`, L.noteUndone) : L.notesEmpty),
-  'note.read': (_, { value }) => (value?.text ? both(value.text, value.text.replace(/\n+/g, '. ')) : L.notesEmpty),
+  'note.read': (_, { value }) => (value?.text ? both(value.text, L.reading) : L.notesEmpty),
   'game.start': (_, { status }) => (status.game ? L.game.start : null),
   'game.stop': (_, { status }) => (status.game ? null : L.game.stopped),
   media: ({ args }, { value }) => ({ silent: L.media.silent, touch: L.media.touch, empty: L.media.empty })[value?.outcome] ?? L.media[args.action],
@@ -124,7 +124,7 @@ const CONFIRM = {
   'windows.minimizeAll': (_, { status }) => (status.windows.minimized.length === status.windows.open.length ? L.windowsMinimized : null),
   'windows.restore': (_, { status }) => (status.windows.minimized.length ? null : L.windowsRestored),
   'windows.larger': () => L.windowLarger,
-  'windows.turn': (_, { value }) => both(value?.changed ? `Ventana en ${value.shape === 'tall' ? 'vertical' : 'horizontal'}.` : `Ya estaba en ${value?.shape === 'tall' ? 'vertical' : 'horizontal'}.`, L.windowMoved),
+  'windows.turn': (_, { value }) => both(value?.changed ? `Ventana en ${value.shape === 'tall' ? 'vertical' : 'horizontal'}.` : `Ya estaba en ${value?.shape === 'tall' ? 'vertical' : 'horizontal'}.`, L.turned[value?.shape] ?? L.windowMoved),
   'windows.smaller': () => L.windowSmaller,
   'windows.move': () => L.windowMoved,
   'windows.farther': () => L.windowFarther,
@@ -145,7 +145,7 @@ const CONFIRM = {
   'hands.one': () => L.oneHand,
   'hands.two': () => L.twoHands,
   calibrate: () => L.calibrate,
-  note: ({ args }, { value }) => (value?.typed ? both(`Escrito: ${args.text}`, '') : value?.saved ? both(`Anotado: ${lower(args.text)}.`, L.noted) : null),
+  note: ({ args }, { value }) => (value?.typed ? both(`Escrito: ${args.text}`, L.written) : value?.saved ? both(`Anotado: ${lower(args.text)}.`, L.noted) : null),
   'compass.on': (_, { status }) => {
     if (!status.ui.compass) return null;
     if (status.heading === null) return L.compassSearching;

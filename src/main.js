@@ -86,6 +86,7 @@ import { registerServiceWorker } from './pwa.js';
 import { can, connectNative, nativeBattery } from './native/shell.js';
 import { createNativeCamera } from './native/native-camera.js';
 import { NativeHandTracker, createPhoneDots } from './native/native-hands.js';
+import { createOwnHands } from './vision/hands/own-hands.js';
 import { createNativeSpeaker, createNativeSpeech } from './native/native-voice.js';
 import { siteOf } from './config/sites.js';
 import { createWebShelf } from './native/native-web.js';
@@ -352,6 +353,12 @@ function boot() {
       });
     },
   });
+  /**
+   * La app nueva las aparta ella, y así ni las dibuja; con la de antes se hace aquí. En Safari no:
+   * no dice qué lente es, y sin saber cuánto abarca no se sabe a qué distancia está una mano.
+   */
+  const ownHands = createOwnHands({ enabled: () => Boolean(native) && settings.get('onlyMine') && !can(native, 'mine'), getView: () => ({ ...getStage(), view: viewFactor(store.get().camera, store.get().zoom.value) }) });
+  const tellMine = () => can(native, 'mine') && native.ask('hands.mine', { on: settings.get('onlyMine') }).catch(() => {});
   const phoneDots = can(native, 'dots') ? createPhoneDots(native, () => controller.frame) : null;
   const pace = new HandPace();
   pace.setFree(Boolean(native));
@@ -436,8 +443,9 @@ function boot() {
   }
 
   /** Mientras se calibra, la mano no maneja nada: solo se mide. */
-  function onHands({ hands, delay, late = delay, image, spent }, t) {
-    heat.spent(`${pace.hands}/${hands.length}`, spent);
+  function onHands({ hands: all, delay, late = delay, image, spent }, t) {
+    heat.spent(`${pace.hands}/${all.length}`, spent);
+    const hands = ownHands.filter(all);
     // Mientras se enciende no hay nada que señalar ni nada que tapar.
     if (start.active) {
       controller.release();
@@ -552,6 +560,7 @@ function boot() {
   }
 
   function applyHandLoad() {
+    tellMine();
     pace.setSlowEngine(tracker.backend === 'página');
     pace.setScale(heat.now.hands);
     paceHands(performance.now());
@@ -1738,6 +1747,7 @@ function boot() {
     if (['powerSave', 'reduceMotion'].includes(key)) syncPower();
     if (['smoothVideo', 'glassBlur'].includes(key)) syncEffects();
     if (key === 'steady60') syncPower();
+    if (key === 'onlyMine') tellMine();
     if (key === 'compass') syncSensors();
     if (key === 'reduceMotion') root.classList.toggle('is-still', value);
     if (key === 'quality') camera.applyProfile(wantedProfile());

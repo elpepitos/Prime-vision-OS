@@ -5,13 +5,16 @@ import { CHIME, clipsOf } from './lines.js';
  * archivo. Suena igual en todos los teléfonos, no necesita red después de la primera
  * vez y no envía nada a nadie.
  *
- * Lo que no esté grabado, lo que falle y lo que la persona prefiera lo dice la voz del
- * teléfono, con la misma interfaz que `createStartupVoice`.
+ * JARVIS tiene una sola voz. Lo que no esté grabado, lo que aún se descargue y lo que falle
+ * se queda escrito en pantalla, sin sonido: que a media conversación hable otro es peor que
+ * el silencio. La voz del teléfono, con la interfaz de `createStartupVoice`, solo suena si la
+ * persona la elige en Ajustes.
  */
-export const VOICE_PACK = new URL('../../../voice/jarvis-4.pack', import.meta.url);
-export const VOICE_CACHE = 'jarvis-voz-4';
-/** Lo más que se espera a una frase que todavía se está descargando antes de usar la otra voz. */
+export const VOICE_PACK = new URL('../../../voice/jarvis-5.pack', import.meta.url);
+export const VOICE_CACHE = 'jarvis-voz-5';
+/** Lo más que se espera a una frase que todavía se está descargando. Después, se queda en pantalla. */
 const PACK_WAIT_MS = 4000;
+const RETRY_MS = 200;
 /** Margen sobre la duración de una grabación: si no avisa de que acaba, se sigue. */
 const CLIP_LIMIT_MS = 14_000;
 
@@ -236,24 +239,36 @@ export function createClipVoice({ phone, speaker = null, enabled = () => true, m
     });
   }
 
-  /** @param full la versión escrita, con cifras y motivos: el sintetizador sí puede leerla */
+  /** @param full la versión escrita, con cifras y motivos: la voz del teléfono sí puede leerla */
   async function speakNow(text, full, token, onStart) {
-    const clips = enabled() ? clipsOf(text) : null;
-    if (!clips) {
+    if (!enabled()) {
       onStart?.();
       return phone.say(full);
+    }
+    const clips = clipsOf(text);
+    if (!clips) {
+      onStart?.();
+      onError(`sin grabar: ${text.slice(0, 60)}`);
+      return 'ended';
     }
     if (!clips.every((clip) => clipsPack.has(clip))) await Promise.race([arrived(clips), wait(PACK_WAIT_MS)]);
     if (token !== turn) return 'cancelled';
     onStart?.();
-    if (!clips.every((clip) => clipsPack.has(clip))) return phone.say(full);
-    for (const [i, clip] of clips.entries()) {
-      const outcome = await play(clip, token);
+    if (!clips.every((clip) => clipsPack.has(clip))) {
+      onError('la grabación no ha llegado todavía');
+      return 'ended';
+    }
+    for (const clip of clips) {
+      let outcome = await play(clip, token);
+      // Otro sonido puede cortar el arranque: se intenta una vez más antes de callar.
+      if (outcome === 'error' && token === turn) {
+        await wait(RETRY_MS);
+        outcome = token === turn ? await play(clip, token) : 'cancelled';
+      }
       if (token !== turn || outcome === 'cancelled') return 'cancelled';
       if (outcome === 'error') {
-        // A mitad de frase se sigue por donde iba, con la otra voz.
         onError('reproducción');
-        return phone.say(clips.slice(i).join(' '));
+        return 'ended';
       }
     }
     return 'ended';

@@ -5,7 +5,7 @@
  * Todo se sirve de la copia y cada versión va en su propia caché, así que nunca
  * se mezclan archivos de dos versiones. Solo toca peticiones del mismo origen.
  */
-const VERSION = 'db94293faa95';
+const VERSION = '4ce13f828200';
 const FILES = [
   './',
   './css/base.css',
@@ -155,6 +155,7 @@ const FILES = [
   './src/vision/hands/hand-tracker.js',
   './src/vision/hands/hand.worker.js',
   './src/vision/hands/one-euro-filter.js',
+  './src/vision/hands/own-hands.js',
   './src/vision/hands/pinch-calibration.js',
   './src/vision/hands/pinch-detector.js',
   './src/vision/hands/pointer-filter.js',
