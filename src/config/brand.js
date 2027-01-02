@@ -8,7 +8,7 @@
 export const BRAND = Object.freeze({
   product: 'PRIME VISION OS',
   shortName: 'Prime Vision',
-  version: '0.10.1-alpha',
+  version: '0.10.2-alpha',
   assistant: 'JARVIS',
   modeNames: Object.freeze({
     reality: 'Reality',

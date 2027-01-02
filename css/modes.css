@@ -223,7 +223,7 @@
   pointer-events: none;
 }
 
-.window.is-pinned .window-bar {
+.window.is-pinned .window-bar > * {
   cursor: default;
 }
 

@@ -29,6 +29,8 @@ export const SCHEMA = Object.freeze({
   handsLearned: { type: 'boolean', initial: false },
   /** Con la mirada: se apunta con la cabeza y se pulsa juntando los dedos. */
   aimWith: { type: 'enum', initial: 'gaze', options: ['gaze', 'finger'] },
+  /** Las manos de otras personas, y las que salen en una pantalla, no cuentan. */
+  onlyMine: { type: 'boolean', initial: true },
   handCount: { type: 'enum', initial: 'two', options: ['one', 'two'] },
   fingertips: { type: 'boolean', initial: true },
   dominantHand: { type: 'enum', initial: 'auto', options: ['auto', 'right', 'left'] },
