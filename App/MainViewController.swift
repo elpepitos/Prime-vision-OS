@@ -110,7 +110,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             "version": version, "ios": UIDevice.current.systemVersion, "model": PhoneState.model,
             "battery": phone.battery, "thermal": phone.thermalLevel, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             // Lo que sabe hacer esta versión: la página se actualiza sola y la app, no.
-            "features": ["web"] + (pipeline == nil ? [] : ["dots"]) + (EyeProbe.possible ? ["eyes"] : []),
+            "features": ["web", "mine"] + (pipeline == nil ? [] : ["dots"]) + (EyeProbe.possible ? ["eyes"] : []),
             "otherAudio": AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint,
             "cameras": (CameraController.hasUltra || rehearsing ? [["id": "ultra", "label": "Cámara ultra gran angular posterior"]] : []) + [["id": "wide", "label": "Cámara trasera"]],
         ]
@@ -168,6 +168,10 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             self.hands.set(count: args["count"] as? Int ?? 2)
             answer([:])
         }
+        bridge.on("hands.mine") { [unowned self] args, answer in
+            self.hands.set(onlyMine: args["on"] as? Bool ?? true)
+            answer([:])
+        }
         bridge.on("hands.look") { [unowned self] args, answer in
             self.dots.look = FingerDots.Look(tips: args["tips"] as? Bool ?? false, bones: args["bones"] as? Bool ?? false, close: args["close"] as? Double ?? 0.44, open: args["open"] as? Double ?? 0.55)
             answer([:])
@@ -218,6 +222,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
             if let pipeline { pipeline.take(buffer, orientation, time) } else if hands.due(time) { hands.look(buffer, orientation: orientation, captured: time) }
         }
         camera.onState = { [bridge] state in bridge.send("camera", ["state": state]) }
+        hands.meter = { [camera] in camera.palmAtOneMeter }
         hands.onHands = { [bridge] json in bridge.send("hands", json: json) }
         ear.onEvent = { [bridge] event in bridge.send("ear", event) }
         phone.onChange = { [weak self] type, data in

@@ -24,7 +24,8 @@ struct Measure {
             CVPixelBufferCreate(nil, Int(image.extent.width), Int(image.extent.height), kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
             context.render(image, to: made!)
             let began = Date()
-            if ways.contains("entera") { finder.forget(); finder.quick = true }
+            if ways.contains("entera") { finder.forget(); finder.quick = true; finder.onlyMine = false }
+            if ways.contains("todas") { finder.onlyMine = false }
             let hands = try finder.find(Picture(buffer: made!, orientation: ways.contains("abajo") ? .down : .up), now: Double(i) / 25)
             let ms = Date().timeIntervalSince(began) * 1000
             print("{\"ms\":\(String(format: "%.1f", ms)),\"drift\":\(String(format: "%.3f", finder.drift)),\"hands\":[\(HandFinder.write(hands))]}")

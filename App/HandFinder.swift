@@ -46,6 +46,8 @@ final class HandFinder {
         var missed = 0
         /// Lecturas en las que se ha visto. Hasta tener unas cuantas no se enseña.
         var seen = 1
+        /// Lecturas seguidas sin parecer de quien lleva las gafas.
+        var strange = 0
         var shown = false
     }
 
@@ -69,6 +71,10 @@ final class HandFinder {
     private static let all = CGRect(x: 0, y: 0, width: 1, height: 1)
 
     var count = 2
+    /// Solo las manos de quien lleva las gafas. Ver `mine`.
+    var onlyMine = true
+    /// Lo que mide, en alturas de imagen, una palma a un metro. Cambia con la cámara y el zoom.
+    var meter = 0.064
     /// Enseñar una mano a la primera. Solo para medir.
     var quick = false
     private var tracks: [Track] = []
@@ -85,7 +91,8 @@ final class HandFinder {
 
     init() {
         for request in [whole] + crops {
-            request.maximumHandCount = 2
+            // En la imagen entera se buscan de más: si no, las de otra persona ocupan el sitio.
+            request.maximumHandCount = request === whole ? 4 : 2
             #if targetEnvironment(simulator)
             // El simulador no tiene el chip de las redes.
             if let cpu = (try? request.supportedComputeStageDevices)?[.main]?.first(where: { if case .cpu = $0 { return true } else { return false } }) {
@@ -127,6 +134,25 @@ final class HandFinder {
         }
         follow(Self.unique(found, ratio: ratio), ratio: ratio)
         return tracks.filter { $0.missed == 0 && $0.shown }.map(\.hand)
+    }
+
+    /// ¿Es de quien lleva las gafas? No se reconoce a nadie: se mira dónde puede estar una mano propia.
+    ///
+    /// - El brazo no da más de sí: a más de 85 cm de los ojos, una palma es de otra persona, o está
+    ///   en una pantalla o en una foto.
+    /// - El brazo sale de abajo o de un lado. Una mano que cuelga con los dedos hacia abajo viene de
+    ///   enfrente.
+    /// - Las dos propias andan a distancias parecidas: una mucho más pequeña que la otra no lo es.
+    ///
+    /// El lado (izquierda o derecha) no sirve: el reconocedor lo confunde en una de cada tres.
+    /// - Parameter known: ya se seguía. Se le perdona más, para no soltarla al estirar el brazo.
+    private func mine(_ hand: Hand, known: Bool, beside other: Hand?, ratio: Double) -> Bool {
+        guard onlyMine else { return true }
+        let size = hand.palm(ratio).size
+        let rise = (hand.points[0].y - hand.points[9].y) / size
+        guard size > meter / (known ? 1.1 : 0.85), size < meter / 0.06, rise > (known ? -0.85 : -0.5) else { return false }
+        guard let other else { return true }
+        return size > other.palm(ratio).size * (known ? 0.3 : 0.4)
     }
 
     /// La misma mano, por los dos caminos y en la misma imagen: tiene que caer en el mismo sitio.
@@ -208,14 +234,17 @@ final class HandFinder {
                 track.hand = hand
                 track.missed = 0
                 track.seen += 1
-                next.append(track)
+                // Una lectura rara la tiene cualquiera; seis seguidas, no.
+                track.strange = mine(hand, known: true, beside: next.first?.hand, ratio: ratio) ? 0 : track.strange + 1
+                if track.strange < 6 { next.append(track) }
             } else if track.missed < 4 {
                 track.missed += 1
                 track.move = .zero
                 next.append(track)
             }
         }
-        for var hand in free where next.count < count && hand.clear > Self.clearEnough {
+        // Las más grandes primero: son las más cercanas.
+        for var hand in free.sorted(by: { $0.palm(ratio).size > $1.palm(ratio).size }) where next.count < count && hand.clear > Self.clearEnough && mine(hand, known: false, beside: next.first?.hand, ratio: ratio) {
             born += 1
             hand.id = born
             next.append(Track(hand: hand))

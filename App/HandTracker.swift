@@ -18,6 +18,9 @@ final class HandTracker {
     private let using = NSLock()
     private var enabled = false
     private var count = 2
+    private var onlyMine = true
+    /// Lo que mide una palma a un metro, en alturas de imagen, con la cámara y el zoom de ahora.
+    var meter: (() -> Double)?
     private var seenAt: CFTimeInterval = 0
     private var askedAt: CFTimeInterval = 0
     private var reads = 0
@@ -51,6 +54,11 @@ final class HandTracker {
 
     func set(count: Int) {
         lock.withLock { self.count = max(1, min(2, count)) }
+    }
+
+    /// Solo las manos de quien lleva las gafas, o las de cualquiera.
+    func set(onlyMine: Bool) {
+        lock.withLock { self.onlyMine = onlyMine }
     }
 
     /// Lecturas por segundo y milisegundos de cada una, desde la última vez que se preguntó.
@@ -116,7 +124,8 @@ final class HandTracker {
                     Thread.sleep(forTimeInterval: 0.014)
                     hands = rehearsed(buffer)
                 } else {
-                    finder.count = lock.withLock { count }
+                    (finder.count, finder.onlyMine) = lock.withLock { (count, onlyMine) }
+                    if let meter { finder.meter = meter() }
                     hands = try finder.find(Picture(buffer: buffer, orientation: orientation), now: began)
                 }
             }

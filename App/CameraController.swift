@@ -140,6 +140,17 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         format = "\(size.width)x\(size.height) hasta \(Int(now.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)), \(Int(now.videoFieldOfView)) grados"
     }
 
+    /// Lo que mide una palma de 9,5 cm a un metro, en alturas de imagen.
+    var palmAtOneMeter: Double {
+        guard let device else { return 0.064 }
+        let one = device.activeFormat
+        let fov = Double(device.isGeometricDistortionCorrectionEnabled ? one.geometricDistortionCorrectedVideoFieldOfView : one.videoFieldOfView)
+        let size = CMVideoFormatDescriptionGetDimensions(one.formatDescription)
+        guard fov > 20, fov < 150, size.width > 0 else { return 0.064 }
+        let tall = 2 * tan(fov / 2 * .pi / 180) * Double(size.height) / Double(size.width) / Double(max(1, device.videoZoomFactor))
+        return 0.095 / tall
+    }
+
     /// La imagen gira con la pantalla y no con la gravedad: mirando al suelo o al techo la
     /// gravedad engaña, y en un visor la imagen daría la vuelta sola.
     func turn(to screen: UIInterfaceOrientation) {
