@@ -19,7 +19,7 @@ jobs:
         run: |
           mkdir -p salida
           swiftc -O -parse-as-library -o medir pruebas/medir.swift App/HandFinder.swift App/Picture.swift 2>&1 | tee salida/medir.log
-          for c in pinzas clic mirada dos rapida ajena-lejos ajena-frente ajena-sola; do
+          for c in pinzas clic mirada dos rapida ajena-lejos ajena-frente ajena-junto; do
             ./medir pruebas/$c > salida/$c.jsonl 2>> salida/medir.log
             ./medir pruebas/$c todas > salida/$c-todas.jsonl 2>> salida/medir.log
           done
