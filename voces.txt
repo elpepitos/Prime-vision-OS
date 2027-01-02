@@ -1,0 +1,20 @@
+Eddy (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Eddy.
+Eddy (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Eddy.
+Flo (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Flo.
+Flo (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Flo.
+Grandma (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Grandma.
+Grandma (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Grandma.
+Grandpa (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Grandpa.
+Grandpa (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Grandpa.
+Mónica              es_ES    # ¡Hola! Me llamo Mónica.
+Paulina             es_MX    # ¡Hola! Me llamo Paulina.
+Reed (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Reed.
+Reed (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Reed.
+Rocko (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Rocko.
+Rocko (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Rocko.
+Sandy (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Sandy.
+Sandy (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Sandy.
+Shelley (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Shelley.
+Shelley (Spanish (Mexico)) es_MX    # ¡Hola! Me llamo Shelley.
+Data format:     1 ch,  44100 Hz, Int16
+estimated duration: 57.736417 sec

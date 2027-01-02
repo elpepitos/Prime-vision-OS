@@ -1,0 +1,91 @@
+-rw-r--r--  1 runner  staff  279391 Jan  2 06:42 PrimeVision.ipa
+
+Payload/PrimeVision.app:
+total 1776
+drwxr-xr-x  8 runner  staff     256 Jan  2 06:42 .
+drwxr-xr-x  3 runner  staff      96 Jan  2 06:42 ..
+-rw-r--r--  1 runner  staff    2242 Jan  2 06:42 AppIcon60x60@2x.png
+-rw-r--r--  1 runner  staff    2766 Jan  2 06:42 AppIcon76x76@2x~ipad.png
+-rw-r--r--  1 runner  staff   55608 Jan  2 06:42 Assets.car
+-rw-r--r--  1 runner  staff    2426 Jan  2 06:42 Info.plist
+-rw-r--r--  1 runner  staff       8 Jan  2 06:42 PkgInfo
+-rwxr-xr-x  1 runner  staff  834448 Jan  2 06:42 PrimeVision
+{
+  "BuildMachineOSBuild" => "25G342"
+  "CADisableMinimumFrameDurationOnPhone" => true
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDisplayName" => "Prime Vision"
+  "CFBundleExecutable" => "PrimeVision"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+        1 => "AppIcon76x76"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIdentifier" => "com.elpepitos.primevision"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "PrimeVision"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "0.10.2"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneOS"
+  ]
+  "CFBundleVersion" => "1"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23F81a"
+  "DTPlatformName" => "iphoneos"
+  "DTPlatformVersion" => "26.5"
+  "DTSDKBuild" => "23F81a"
+  "DTSDKName" => "iphoneos26.5"
+  "DTXcode" => "2660"
+  "DTXcodeBuild" => "17F113"
+  "LSRequiresIPhoneOS" => true
+  "MinimumOSVersion" => "17.0"
+  "NSAppTransportSecurity" => {
+    "NSAllowsLocalNetworking" => true
+  }
+  "NSCameraUsageDescription" => "Muestra la habitación y sigue tus manos. La imagen no se graba ni sale del teléfono."
+  "NSMicrophoneUsageDescription" => "Para que JARVIS te oiga. No se graba nada."
+  "NSMotionUsageDescription" => "Para que las ventanas se queden quietas en la habitación cuando giras la cabeza."
+  "NSPhotoLibraryAddUsageDescription" => "Solo si pulsas «Guardar imagen» al compartir la prueba de los ojos."
+  "NSSpeechRecognitionUsageDescription" => "Para entender lo que le dices a JARVIS."
+  "UIApplicationSceneManifest" => {
+    "UIApplicationSupportsMultipleScenes" => false
+    "UISceneConfigurations" => {
+      "UIWindowSceneSessionRoleApplication" => [
+        0 => {
+          "UISceneConfigurationName" => "Principal"
+          "UISceneDelegateClassName" => "PrimeVision.SceneDelegate"
+        }
+      ]
+    }
+  }
+  "UIDeviceFamily" => [
+    0 => 1
+    1 => 2
+  ]
+  "UILaunchScreen" => {
+  }
+  "UIRequiredDeviceCapabilities" => [
+    0 => "arm64"
+  ]
+  "UIRequiresFullScreen" => true
+  "UIStatusBarHidden" => true
+  "UISupportedInterfaceOrientations" => [
+    0 => "UIInterfaceOrientationLandscapeRight"
+    1 => "UIInterfaceOrientationLandscapeLeft"
+  ]
+  "UIUserInterfaceStyle" => "Dark"
+  "UIViewControllerBasedStatusBarAppearance" => true
+}

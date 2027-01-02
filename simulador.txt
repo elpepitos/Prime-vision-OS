@@ -1,0 +1,25 @@
+    iPhone 17 (2842ADE0-EA39-4B18-B79F-3874B9EB5ECE) (Shutdown) 
+kTCCServiceLiverpool|com.apple.SeymourServices|2
+kTCCServiceLiverpool|com.apple.iCloudNotification|2
+kTCCServiceLiverpool|com.apple.routined|2
+kTCCServiceLiverpool|com.apple.syncdefaultsd|2
+kTCCServiceLiverpool|com.apple.businessservicesd|2
+kTCCServiceLiverpool|com.apple.StatusKitAgent|2
+kTCCServiceLiverpool|com.apple.willowd|2
+kTCCServiceLiverpool|com.apple.Passbook|2
+kTCCServiceLiverpool|com.apple.identityservicesd|2
+kTCCServiceLiverpool|com.apple.passd|2
+kTCCServiceLiverpool|com.apple.findmy.findmylocated|2
+kTCCServiceLiverpool|com.apple.amsengagementd|2
+kTCCServiceLiverpool|com.apple.ScreenTimeAgent|2
+kTCCServiceLiverpool|com.apple.shortcuts|2
+kTCCServiceLiverpool|com.apple.managedassetsd|2
+kTCCServiceLiverpool|com.apple.gamed|2
+kTCCServiceLiverpool|com.apple.amsaccountsd|2
+kTCCServiceLiverpool|com.apple.email.maild|2
+kTCCServiceLiverpool|com.apple.suggestd|2
+kTCCServiceLiverpool|com.apple.securityd|2
+kTCCServiceLiverpool|com.apple.FamilyControlsAgent|2
+kTCCServiceUbiquity|com.apple.mobilecal|2
+kTCCServiceMicrophone|com.elpepitos.primevision|2
+kTCCServiceSpeechRecognition|com.elpepitos.primevision|2
