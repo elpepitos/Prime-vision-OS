@@ -64,7 +64,7 @@ const OBJECTS = {
   spotify: ['spotify', 'espotify', 'spoti', 'spot', 'espotifai', 'spotifai'],
   photos: ['galeria', 'fotos', 'mis fotos', 'fototeca', 'carrete'],
   browser: ['navegador', 'internet', 'google', 'safari'],
-  whatsapp: ['whatsapp', 'whats app', 'whatsap', 'wasap', 'guasap', 'watsap', 'wassap', 'wasapp', 'guatsap'],
+  whatsapp: ['whatsapp', 'whats app', 'whatsap', 'wasap', 'guasap', 'watsap', 'wassap', 'wasapp', 'guatsap', 'wasa', 'guasa', 'wassa', 'wuasa', 'uasa', 'wasap', 'guasapp'],
   discord: ['discord', 'discor', 'diskord', 'disco rd'],
   instagram: ['instagram', 'insta', 'istagram', 'instagran'],
   cantani: ['cantani', 'cantanni', 'can tani', 'kantani', 'cantany', 'cantan y', 'cantania', 'letras flotantes'],
